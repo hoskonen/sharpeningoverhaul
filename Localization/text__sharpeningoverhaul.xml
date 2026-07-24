@@ -1,0 +1,86 @@
+<Table>
+    <!-- Beginner (0–4) -->
+    <Row>
+        <Cell>ui_cannot_repair_lvl1_1</Cell>
+        <Cell>Kurva práce! This is beyond me.</Cell>
+        <Cell>Sakra! This is beyond me.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl1_2</Cell>
+        <Cell>I'd do more harm than good touching this.</Cell>
+        <Cell>I'd do more harm than good touching this.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl1_3</Cell>
+        <Cell>Jebat na to! This thing's cursed.</Cell>
+        <Cell>Jebat na to! This thing's cursed.</Cell>
+    </Row>
+
+    <!-- Novice (5–9) -->
+    <Row>
+        <Cell>ui_cannot_repair_lvl2_1</Cell>
+        <Cell>This needs hands more skilled than mine.</Cell>
+        <Cell>This needs hands more skilled than mine.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl2_2</Cell>
+        <Cell>I've still a lot to learn before I try this.</Cell>
+        <Cell>I've still a lot to learn before I try this.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl2_3</Cell>
+        <Cell>Maybe a blacksmith could save it — but not me.</Cell>
+        <Cell>Maybe a blacksmith could save it — but not me.</Cell>
+    </Row>
+
+    <!-- Apprentice (10–14) -->
+    <Row>
+        <Cell>ui_cannot_repair_lvl3_1</Cell>
+        <Cell>Close… but not quite ready for this.</Cell>
+        <Cell>Close… but not quite ready for this.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl3_2</Cell>
+        <Cell>A bit more skill and I'd manage it.</Cell>
+        <Cell>A bit more skill and I'd manage it.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl3_3</Cell>
+        <Cell>I'll get there. Just not today.</Cell>
+        <Cell>I'll get there. Just not today.</Cell>
+    </Row>
+
+    <!-- Journeyman (15–19) -->
+    <Row>
+        <Cell>ui_cannot_repair_lvl4_1</Cell>
+        <Cell>Only a real master could patch this up.</Cell>
+        <Cell>Only a real master could patch this up.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl4_2</Cell>
+        <Cell>This one's beyond field repair.</Cell>
+        <Cell>This one's beyond field repair.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl4_3</Cell>
+        <Cell>More work than a grindstone can do, that's for sure.</Cell>
+        <Cell>More work than a grindstone can do, that's for sure.</Cell>
+    </Row>
+
+    <!-- Master (20) -->
+    <Row>
+        <Cell>ui_cannot_repair_lvl5_1</Cell>
+        <Cell>Even a grindstone won't save this one.</Cell>
+        <Cell>Even a grindstone won't save this one.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl5_2</Cell>
+        <Cell>This needs more than a sharpening… it needs reforging.</Cell>
+        <Cell>This needs more than a sharpening… it needs reforging.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_repair_lvl5_3</Cell>
+        <Cell>This blade's past its last whet.</Cell>
+        <Cell>This blade's past its last whet.</Cell>
+    </Row>
+</Table>
