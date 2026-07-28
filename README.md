@@ -2,6 +2,17 @@
 
 Early research project for Kingdom Come: Deliverance II.
 
+## Runtime architecture
+
+The Lua runtime is split by responsibility:
+
+- `SharpeningOverhaul.lua` bootstraps modules and handles gameplay startup.
+- `SO_Config.lua` owns versioned thresholds and localization keys.
+- `SO_UI.lua` owns logging and player-facing messages.
+- `SO_Condition.lua` reads Craftsmanship and live sharpening condition.
+- `SO_Selection.lua` owns rejection policy and feedback.
+- `SO_Hooks.lua` installs and migrates the engine wrappers.
+
 The current boilerplate registers a listener for the game's
 `System/OnGameplayStarted` event. On gameplay start it installs observational
 wrappers around the vanilla `Grindstone.OnUsed` and

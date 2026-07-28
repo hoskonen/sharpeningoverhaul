@@ -1,31 +1,24 @@
--- Sharpening Overhaul shared utility functions.
+-- Sharpening Overhaul logging and player messages.
 -- KCD2 Lua 5.1.
 
 SharpeningOverhaul = SharpeningOverhaul or {}
 
 local mod = SharpeningOverhaul
 
-mod.Util = mod.Util or {}
+mod.UI = {}
 
-local util = mod.Util
-
-function util.Log(message)
+function mod.Log(message)
     System.LogAlways(
-        "[SharpeningOverhaul] " .. tostring(message)
+        "[SharpeningOverhaul] "
+        .. tostring(message)
     )
 end
 
-function util.IdOf(entity)
-    if entity and entity.id ~= nil then
-        return tostring(entity.id)
-    end
-
-    return "nil"
-end
-
-function util.ShowPlayerMessage(message)
+function mod.UI.ShowPlayerMessage(message)
     local function show()
-        if Game and type(Game.SendInfoText) == "function" then
+        if Game
+            and type(Game.SendInfoText) == "function" then
+
             local ok = pcall(
                 Game.SendInfoText,
                 message,
@@ -35,9 +28,6 @@ function util.ShowPlayerMessage(message)
             )
 
             if ok then
-                util.Log(
-                    "failure message shown via Game.SendInfoText"
-                )
                 return
             end
         end
@@ -54,21 +44,20 @@ function util.ShowPlayerMessage(message)
             )
 
             if ok then
-                util.Log(
-                    "failure message shown via HUD notification"
-                )
                 return
             end
         end
 
-        util.Log(
-            "failure message API unavailable: "
+        mod.Log(
+            "rejection message API unavailable: "
             .. tostring(message)
         )
     end
 
-    -- Allow the selection interface to close before HUD text appears.
-    if Script and type(Script.SetTimer) == "function" then
+    -- Allow native sharpening shutdown to begin before displaying HUD text.
+    if Script
+        and type(Script.SetTimer) == "function" then
+
         Script.SetTimer(100, show)
     else
         show()

@@ -1,68 +1,44 @@
 -- Sharpening Overhaul engine hooks.
 -- KCD2 Lua 5.1.
---
--- This module wraps the vanilla Sharpening ScriptBind and Grindstone
--- entity callbacks. It should be loaded after Util, Selection, and Session.
 
 SharpeningOverhaul = SharpeningOverhaul or {}
 
 local mod = SharpeningOverhaul
 
-mod.Hooks = mod.Hooks or {}
-
-mod._grindstoneHook =
-    mod._grindstoneHook or {}
-
-mod._sharpeningHook =
-    mod._sharpeningHook or {}
+mod.Hooks = {}
 
 local hooks = mod.Hooks
-local util = mod.Util
+local condition = mod.Condition
 local selection = mod.Selection
-local session = mod.Session
+local log = mod.Log
 
-local log = util.Log
-local idOf = util.IdOf
-
-local function probeTotalQuality(
-    stage,
-    userId,
-    itemId
+local function restoreLegacySharpeningStop(
+    sharpening,
+    hook
 )
-    if not session
-        or type(session.ReadTotalQuality)
-            ~= "function" then
+    if hook.target ~= sharpening
+        or hook.stop == nil
+        or sharpening.Stop ~= hook.stop
+        or type(hook.originalStop) ~= "function" then
 
-        log(
-            "lower-limit probe"
-            .. " stage=" .. tostring(stage)
-            .. " unavailable"
-        )
-
-        return nil
+        return true
     end
 
-    local quality, err =
-        session.ReadTotalQuality(userId)
+    local ok, err = pcall(function()
+        sharpening.Stop = hook.originalStop
+    end)
 
-    log(
-        "lower-limit probe"
-        .. " stage=" .. tostring(stage)
-        .. " itemId=" .. tostring(itemId)
-        .. " totalQuality="
-        .. (
-            type(quality) == "number"
-            and string.format("%.6f", quality)
-            or "nil"
+    if not ok then
+        log(
+            "could not restore legacy Sharpening.Stop wrapper: "
+            .. tostring(err)
         )
-        .. (
-            err
-            and " error=" .. tostring(err)
-            or ""
-        )
-    )
 
-    return quality
+        return false
+    end
+
+    log("legacy Sharpening.Stop wrapper removed")
+    return true
 end
 
 function hooks.InstallSharpening()
@@ -70,77 +46,44 @@ function hooks.InstallSharpening()
     local hook = mod._sharpeningHook
 
     if type(sharpening) ~= "table" then
-        log(
-            "Sharpening hooks unavailable:"
-            .. " ScriptBind table is not loaded"
-        )
-
+        log("Sharpening ScriptBind table unavailable")
         return false
     end
 
-    -- Migration cleanup for runtime revision 10.
-    --
-    -- That research revision wrapped DoStepOnGrindstone. Native sharpening
-    -- did not dispatch through the Lua table entry, so restore the original
-    -- binding before installing the current Start and Stop wrappers.
-    if hook.target == sharpening
-        and hook.doStepOnGrindstone ~= nil
-        and sharpening.DoStepOnGrindstone
-            == hook.doStepOnGrindstone
-        and type(hook.originalDoStepOnGrindstone)
-            == "function" then
-
-        local restored, restoreError =
-            pcall(function()
-                sharpening.DoStepOnGrindstone =
-                    hook.originalDoStepOnGrindstone
-            end)
-
-        if not restored then
-            log(
-                "Sharpening hook migration failed:"
-                .. " could not restore"
-                .. " DoStepOnGrindstone: "
-                .. tostring(restoreError)
-            )
-
-            return false
-        end
-
-        log(
-            "previous DoStepOnGrindstone"
-            .. " observer removed"
-        )
+    if not restoreLegacySharpeningStop(
+        sharpening,
+        hook
+    ) then
+        return false
     end
 
     if hook.target == sharpening
         and hook.revision == mod._runtimeRevision
-        and sharpening.Start == hook.start
-        and sharpening.Stop == hook.stop then
+        and sharpening.Start == hook.start then
 
         return true
     end
 
-    local originalStart =
-        sharpening.Start
+    local originalStart = sharpening.Start
+    local originalStop = sharpening.Stop
 
-    local originalStop =
-        sharpening.Stop
-
-    -- When scripts are reloaded, recover the original vanilla functions
-    -- instead of wrapping a previous Sharpening Overhaul wrapper.
+    -- Recover vanilla functions when replacing a wrapper from an older runtime
+    -- revision.
     if hook.target == sharpening
-        and sharpening.Start == hook.start then
+        and sharpening.Start == hook.start
+        and type(hook.originalStart) == "function" then
 
-        originalStart =
-            hook.originalStart
+        originalStart = hook.originalStart
     end
 
     if hook.target == sharpening
-        and sharpening.Stop == hook.stop then
+        and type(hook.originalStop) == "function"
+        and (
+            sharpening.Stop == hook.stop
+            or hook.stop == nil
+        ) then
 
-        originalStop =
-            hook.originalStop
+        originalStop = hook.originalStop
     end
 
     if type(originalStart) ~= "function"
@@ -164,142 +107,106 @@ function hooks.InstallSharpening()
         grindstoneId,
         itemId
     )
-        log(
-            "Sharpening.Start called"
-            .. " playerId=" .. tostring(userId)
-            .. " grindstoneId="
-            .. tostring(grindstoneId)
-            .. " itemId=" .. tostring(itemId)
-        )
+        local context = mod._pendingSelection
 
-        -- OnInventoryItemUsed sets this immediately before the vanilla
-        -- callback invokes Sharpening.Start.
-        local context =
-            mod._pendingSelection or {}
-
-        probeTotalQuality(
-            "Sharpening.Start.before",
+        local result = originalStart(
             userId,
+            grindstoneId,
             itemId
         )
 
-        local result =
-            originalStart(
-                userId,
-                grindstoneId,
-                itemId
-            )
+        -- Sharpening.Start may be called outside the player weapon-selection
+        -- route. Those calls remain entirely vanilla.
+        if not context
+            or context.minimumAllowed == nil then
 
-        local liveCondition =
-            probeTotalQuality(
-                "Sharpening.Start.after",
-                userId,
-                itemId
-            )
+            return result
+        end
 
-        if liveCondition ~= nil
-            and context.minimumAllowed ~= nil
-            and liveCondition < context.minimumAllowed then
+        local liveCondition, conditionError =
+            condition.ReadTotalQuality(userId)
 
+        if liveCondition == nil then
             log(
-                "lower health limit rejection requested"
-                .. " liveCondition="
-                .. string.format(
-                    "%.6f",
-                    liveCondition
-                )
+                "condition unavailable after Sharpening.Start;"
+                .. " allowing vanilla sharpening"
+                .. " error="
+                .. tostring(conditionError)
+            )
+
+            return result
+        end
+
+        if liveCondition >= context.minimumAllowed then
+            log(
+                "weapon accepted"
+                .. " condition="
+                .. string.format("%.6f", liveCondition)
                 .. " minimum="
                 .. string.format(
                     "%.6f",
                     context.minimumAllowed
                 )
-                .. " userId="
-                .. tostring(userId)
-                .. " itemId="
-                .. tostring(itemId)
+                .. " craftsmanship="
+                .. tostring(context.skillLevel)
             )
 
-            -- Call the captured native binding directly. Calling
-            -- Sharpening.Stop here would enter our wrapper.
-            local stopOk, stopResult =
-                pcall(
-                    originalStop,
-                    userId
-                )
-
-            log(
-                "lower health limit native stop"
-                .. " success="
-                .. tostring(stopOk)
-                .. " result="
-                .. tostring(stopResult)
-                .. " grindstoneUser="
-                .. tostring(
-                    context.grindstone
-                    and context.grindstone.nUserId
-                )
-            )
-
-            -- Do not create a polling session for a rejected weapon.
             return result
         end
 
-        session.Start({
-            user =
-                context.user
-                or rawget(_G, "player"),
-
-            userId = userId,
-            grindstoneId = grindstoneId,
-            itemId = itemId,
-            grindstone = context.grindstone,
-            item = context.item,
-
-            minimumAllowed =
-                context.minimumAllowed,
-
-            maximumAllowed =
-                context.maximumAllowed,
-        })
-
-        return result
-    end
-
-    local function stop(...)
-        local state =
-            mod._qualitySession
-
-        if state and state.active then
-            session.SampleQuality(
-                "before Sharpening.Stop"
+        log(
+            "lower condition rejection requested"
+            .. " condition="
+            .. string.format("%.6f", liveCondition)
+            .. " minimum="
+            .. string.format(
+                "%.6f",
+                context.minimumAllowed
             )
-
-            session.SampleItemHealth(
-                "before Sharpening.Stop"
-            )
-
-            log("Sharpening.Stop called")
-        end
-
-        local result =
-            originalStop(...)
-
-        session.Stop(
-            "Sharpening.Stop returned",
-            true
+            .. " craftsmanship="
+            .. tostring(context.skillLevel)
+            .. " itemId=" .. tostring(itemId)
         )
+
+        -- Call the captured native binding directly. Calling Sharpening.Stop
+        -- through the global table could enter another wrapper.
+        local stopOk, stopResult = pcall(
+            originalStop,
+            userId
+        )
+
+        log(
+            "lower condition native stop"
+            .. " success=" .. tostring(stopOk)
+            .. " result=" .. tostring(stopResult)
+            .. " grindstoneUser="
+            .. tostring(
+                context.grindstone
+                and context.grindstone.nUserId
+            )
+        )
+
+        if stopOk then
+            selection.ShowTooDamagedMessage(
+                context.skillLevel
+            )
+        else
+            log(
+                "ERROR: rejected sharpening session"
+                .. " could not be stopped"
+            )
+        end
 
         return result
     end
 
     local ok, err = pcall(function()
         sharpening.Start = start
-        sharpening.Stop = stop
     end)
 
     if not ok then
         log(
-            "Sharpening hooks unavailable: "
+            "could not install Sharpening.Start hook: "
             .. tostring(err)
         )
 
@@ -308,26 +215,46 @@ function hooks.InstallSharpening()
 
     hook.target = sharpening
     hook.revision = mod._runtimeRevision
-
-    hook.originalStart =
-        originalStart
-
-    hook.originalStop =
-        originalStop
-
+    hook.originalStart = originalStart
+    hook.originalStop = originalStop
     hook.start = start
-    hook.stop = stop
 
-    -- Clear metadata left by the discarded revision 10 observer.
-    hook.originalDoStepOnGrindstone = nil
-    hook.doStepOnGrindstone = nil
-    hook.doStepCallCount = nil
+    -- The clean implementation does not wrap Stop.
+    hook.stop = nil
 
     log(
-        "Sharpening Start, Stop,"
-        .. " and GetTotalQuality hooks installed"
+        "Sharpening.Start condition gate installed"
     )
 
+    return true
+end
+
+local function restoreLegacyGrindstoneOnUsed(
+    grindstone,
+    hook
+)
+    if hook.target ~= grindstone
+        or hook.onUsed == nil
+        or grindstone.OnUsed ~= hook.onUsed
+        or type(hook.originalOnUsed) ~= "function" then
+
+        return true
+    end
+
+    local ok, err = pcall(function()
+        grindstone.OnUsed = hook.originalOnUsed
+    end)
+
+    if not ok then
+        log(
+            "could not restore legacy Grindstone.OnUsed wrapper: "
+            .. tostring(err)
+        )
+
+        return false
+    end
+
+    log("legacy Grindstone.OnUsed wrapper removed")
     return true
 end
 
@@ -336,191 +263,133 @@ function hooks.InstallGrindstone()
     local hook = mod._grindstoneHook
 
     if type(grindstone) ~= "table" then
-        log(
-            "Grindstone hooks unavailable:"
-            .. " entity script is not loaded"
-        )
+        log("Grindstone entity script unavailable")
+        return false
+    end
 
+    if not restoreLegacyGrindstoneOnUsed(
+        grindstone,
+        hook
+    ) then
         return false
     end
 
     if hook.target == grindstone
         and hook.revision == mod._runtimeRevision
-        and grindstone.OnUsed == hook.onUsed
         and grindstone.OnInventoryItemUsed
             == hook.onInventoryItemUsed then
 
         return true
     end
 
-    local originalOnUsed =
-        grindstone.OnUsed
-
     local originalOnInventoryItemUsed =
         grindstone.OnInventoryItemUsed
 
-    -- Recover vanilla callbacks when replacing wrappers from an older
-    -- Sharpening Overhaul runtime revision.
-    if hook.target == grindstone
-        and grindstone.OnUsed == hook.onUsed then
-
-        originalOnUsed = hook.originalOnUsed
-    end
-
     if hook.target == grindstone
         and grindstone.OnInventoryItemUsed
-            == hook.onInventoryItemUsed then
+            == hook.onInventoryItemUsed
+        and type(hook.originalOnInventoryItemUsed)
+            == "function" then
 
         originalOnInventoryItemUsed =
             hook.originalOnInventoryItemUsed
     end
 
-    if type(originalOnUsed) ~= "function"
-        or type(originalOnInventoryItemUsed)
-            ~= "function" then
+    if type(originalOnInventoryItemUsed)
+        ~= "function" then
 
         log(
-            "Grindstone hooks unavailable:"
-            .. " expected callbacks are missing"
+            "Grindstone.OnInventoryItemUsed unavailable"
         )
 
         return false
     end
 
-    local function onUsed(self, user)
-        local result =
-            originalOnUsed(self, user)
+    local function onInventoryItemUsed(
+        self,
+        itemId
+    )
+        local user = rawget(_G, "player")
+        local skillLevel, skillError =
+            condition.ReadCraftsmanshipLevel(user)
 
-        if user
-            and user.class == "Player"
-            and self
-            and self.user_id == user.id
-            and self.bUseableMsgChanged == 1 then
+        local minimumAllowed =
+            condition.GetMinimumCondition(skillLevel)
 
+        if skillError then
             log(
-                "weapon selection opened"
-                .. " playerId=" .. idOf(user)
-                .. " grindstoneId=" .. idOf(self)
+                "craftsmanship read failed;"
+                .. " allowing vanilla sharpening"
+                .. " error=" .. tostring(skillError)
             )
         end
 
-        return result
-    end
-
-    local function onInventoryItemUsed(self, itemId)
         log(
             "weapon selected"
-            .. " playerId="
-            .. tostring(self and self.user_id)
-            .. " grindstoneId=" .. idOf(self)
             .. " itemId=" .. tostring(itemId)
-        )
-
-        probeTotalQuality(
-            "OnInventoryItemUsed.before",
-            self and self.user_id,
-            itemId
-        )
-
-        local user = rawget(_G, "player")
-
-        local evaluation =
-            selection.EvaluateItem(
-                user,
-                itemId
-            )
-
-        log(
-            "selection evaluation"
-            .. " allowed="
-            .. tostring(evaluation.allowed)
             .. " craftsmanship="
-            .. tostring(evaluation.skillLevel)
-            .. " health="
-            .. tostring(evaluation.health)
-            .. " maxHealth="
-            .. tostring(evaluation.maximum)
-            .. " normalized="
-            .. tostring(evaluation.normalized)
+            .. tostring(skillLevel)
             .. " minimum="
-            .. tostring(evaluation.minimum)
-            .. " maximum="
-            .. tostring(evaluation.maximumAllowed)
-            .. (
-                evaluation.error
-                and " error="
-                    .. tostring(evaluation.error)
-                or ""
-            )
+            .. tostring(minimumAllowed)
         )
-
-        if not evaluation.allowed then
-            selection.CloseWithMessage(
-                evaluation.reason,
-                evaluation.skillLevel
-            )
-
-            return false
-        end
 
         mod._pendingSelection = {
-            user = user,
-            userId = self and self.user_id,
-            grindstoneId = self and self.id,
             itemId = itemId,
             grindstone = self,
-            item = evaluation.item,
-            minimumAllowed =
-                evaluation.minimum,
-            maximumAllowed =
-                evaluation.maximumAllowed,
+            skillLevel = skillLevel,
+            minimumAllowed = minimumAllowed,
         }
 
-        local result =
-            originalOnInventoryItemUsed(
-                self,
-                itemId
-            )
-
-        probeTotalQuality(
-            "OnInventoryItemUsed.after",
-            self and self.user_id,
+        local ok, result = pcall(
+            originalOnInventoryItemUsed,
+            self,
             itemId
         )
 
         mod._pendingSelection = nil
 
+        if not ok then
+            log(
+                "ERROR: vanilla"
+                .. " Grindstone.OnInventoryItemUsed failed: "
+                .. tostring(result)
+            )
+
+            return nil
+        end
+
         return result
+    end
+
+    local ok, err = pcall(function()
+        grindstone.OnInventoryItemUsed =
+            onInventoryItemUsed
+    end)
+
+    if not ok then
+        log(
+            "could not install"
+            .. " Grindstone.OnInventoryItemUsed hook: "
+            .. tostring(err)
+        )
+
+        return false
     end
 
     hook.target = grindstone
     hook.revision = mod._runtimeRevision
-    hook.originalOnUsed = originalOnUsed
     hook.originalOnInventoryItemUsed =
         originalOnInventoryItemUsed
-    hook.onUsed = onUsed
     hook.onInventoryItemUsed =
         onInventoryItemUsed
 
-    grindstone.OnUsed = onUsed
-    grindstone.OnInventoryItemUsed =
-        onInventoryItemUsed
+    -- The clean implementation does not wrap OnUsed.
+    hook.originalOnUsed = nil
+    hook.onUsed = nil
 
     log(
-        "Grindstone OnUsed"
-        .. " and OnInventoryItemUsed hooks installed"
+        "Grindstone weapon-selection hook installed"
     )
 
     return true
-end
-
-function hooks.InstallAll()
-    local sharpeningInstalled =
-        hooks.InstallSharpening()
-
-    local grindstoneInstalled =
-        hooks.InstallGrindstone()
-
-    return sharpeningInstalled
-        and grindstoneInstalled
 end
