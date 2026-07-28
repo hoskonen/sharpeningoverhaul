@@ -57,6 +57,12 @@ local function readTotalQuality(state)
     return quality, nil
 end
 
+function sessionApi.ReadTotalQuality(userId)
+    return readTotalQuality({
+        userId = userId,
+    })
+end
+
 function sessionApi.SampleQuality(label)
     local state = mod._qualitySession
 
@@ -257,9 +263,8 @@ function sessionApi.Start(context)
         maximumAllowed =
             context and context.maximumAllowed,
 
-        -- This name is retained temporarily from the research build.
-        -- It now acts only as a one-shot upper-limit observation guard.
-        limitCloseRequested = false,
+        -- Ensures the upper-limit message is emitted only once per session.
+        upperLimitObserved = false,
 
         lastQuality = nil,
         lastQualityError = nil,
@@ -309,50 +314,9 @@ function sessionApi.Start(context)
         state.timerId = nil
         state.ticks = state.ticks + 1
 
-        -- Despite the API name, GetTotalQuality reports the live weapon
-        -- condition used by the sharpening minigame.
-        local liveHealth =
-            sessionApi.SampleQuality("poll")
-
-        if liveHealth ~= nil
-            and state.maximumAllowed ~= nil
-            and liveHealth >= state.maximumAllowed
-            and not state.limitCloseRequested then
-
-            log(
-                "upper health limit reached"
-                .. " liveHealth="
-                .. string.format(
-                    "%.6f",
-                    liveHealth
-                )
-                .. " limit="
-                .. string.format(
-                    "%.6f",
-                    state.maximumAllowed
-                )
-                .. " itemId="
-                .. tostring(state.itemId)
-            )
-
-            state.limitCloseRequested = true
-
-            log(
-                "upper health limit observed;"
-                .. " enforcement not implemented"
-                .. " liveHealth="
-                .. string.format(
-                    "%.6f",
-                    liveHealth
-                )
-                .. " limit="
-                .. string.format(
-                    "%.6f",
-                    state.maximumAllowed
-                )
-            )
-        end
-
+        -- Native minigame shutdown can make GetTotalQuality unavailable before
+        -- this timer observes the exit. Check grindstone occupancy first so we
+        -- do not probe a sharpening state that has already ended.
         local occupancy = tostring(
             state.grindstone
             and state.grindstone.nUserId
@@ -372,12 +336,63 @@ function sessionApi.Start(context)
 
             state.sawOccupied = true
         elseif state.sawOccupied then
+            -- Refresh the ItemManager snapshot after native sharpening shutdown.
+            -- The live GetTotalQuality value is no longer available at this point,
+            -- so retain the last valid polled value instead of requesting a final
+            -- quality sample.
+            state.item = nil
+            sessionApi.SampleItemHealth("final")
+
             sessionApi.Stop(
                 "grindstone released",
-                true
+                false
             )
 
             return
+        end
+
+        -- Despite the API name, GetTotalQuality reports the live weapon
+        -- condition used by the sharpening minigame.
+        local liveHealth =
+            sessionApi.SampleQuality("poll")
+
+        if liveHealth ~= nil
+            and state.maximumAllowed ~= nil
+            and liveHealth >= state.maximumAllowed
+            and not state.upperLimitObserved then
+
+            log(
+                "upper health limit reached"
+                .. " liveHealth="
+                .. string.format(
+                    "%.6f",
+                    liveHealth
+                )
+                .. " limit="
+                .. string.format(
+                    "%.6f",
+                    state.maximumAllowed
+                )
+                .. " itemId="
+                .. tostring(state.itemId)
+            )
+
+            state.upperLimitObserved = true
+
+            log(
+                "upper health limit observed;"
+                .. " enforcement not implemented"
+                .. " liveHealth="
+                .. string.format(
+                    "%.6f",
+                    liveHealth
+                )
+                .. " limit="
+                .. string.format(
+                    "%.6f",
+                    state.maximumAllowed
+                )
+            )
         end
 
         if state.ticks >= config.maxPollTicks then

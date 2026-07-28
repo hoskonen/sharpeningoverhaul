@@ -19,7 +19,7 @@ local probe = mod.ItemProbe
 local log = util.Log
 local showPlayerMessage = util.ShowPlayerMessage
 
-function selection.CloseWithMessage(reason, skillLevel)
+function selection.ShowRejectionMessage(reason, skillLevel)
     local message
 
     -- Temporary localization mapping.

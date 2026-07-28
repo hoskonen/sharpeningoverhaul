@@ -23,7 +23,6 @@ config.enableSelectionHealthGate = false
 -- is currently used to test a permitted sharpening range of 25% to 80%.
 config.skillLimits = {
     [6] = {
-        minimum = 0.25,
-        maximum = 0.80,
+        minimum = 0.80,
     },
 }
