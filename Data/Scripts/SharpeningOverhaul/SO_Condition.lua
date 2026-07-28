@@ -38,13 +38,16 @@ function condition.ReadCraftsmanshipLevel(user)
 end
 
 function condition.GetMinimumCondition(skillLevel)
-    if type(skillLevel) ~= "number" then
+    if type(mod.Config) ~= "table"
+        or type(mod.Config.GetMinimumCondition)
+            ~= "function" then
+
         return nil
     end
 
-    return mod.Config.minimumConditionBySkill[
-        math.floor(skillLevel)
-    ]
+    return mod.Config.GetMinimumCondition(
+        skillLevel
+    )
 end
 
 function condition.ReadTotalQuality(userId)

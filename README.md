@@ -7,7 +7,8 @@ Early research project for Kingdom Come: Deliverance II.
 The Lua runtime is split by responsibility:
 
 - `SharpeningOverhaul.lua` bootstraps modules and handles gameplay startup.
-- `SO_Config.lua` owns versioned thresholds and localization keys.
+- `SO_Config.lua` owns versioned thresholds, menu-ready adjustments, and
+  localization keys.
 - `SO_UI.lua` owns logging and player-facing messages.
 - `SO_Condition.lua` reads Craftsmanship and live sharpening condition.
 - `SO_Selection.lua` owns rejection policy and feedback.
@@ -47,33 +48,36 @@ The selected WUID is also resolved with `ItemManager.GetItem`. The poller calls
 normalized ratio only when either value changes. Both instance-method and
 bound zero-argument calling conventions are probed.
 
-## Current selection-gate experiment
+## Current selection gate
 
-The temporary research table gives craftsmanship level 6 a repairable window
-of normalized item health `0.25` through `0.50`.
+The gate reads the player's effective `craftsmanship` skill whenever a weapon
+is selected. Levels below 1 use the level-1 threshold, levels above 20 use the
+level-20 threshold, and fractional values are rounded down.
 
-- Below `0.25`, selection is rejected as too damaged.
-- At or above `0.50`, selection is rejected because the player cannot improve
-  it further.
-- Between those values, vanilla sharpening is allowed to start.
+The authored minimum-condition curve starts at 75% for level 1, reaches 65% at
+level 6, 50% at level 11, and ends at 20% for level 20. The complete curve is
+stored in `SO_Config.lua`.
 
-Rejected selections probe `Minigame.CloseInventory()` and show a temporary
-English HUD message. The proven close mechanism is returning `false` from
-`Grindstone.OnInventoryItemUsed`; the mod also attempts the XML-exposed
-`ItemSelection.Close(true)` function through `UIAction.CallFunction`.
+`minimumConditionOffsetPercent` is a global percentage-point adjustment. It is
+zero by default and is intentionally separate from the authored curve so a
+future mod-menu slider or preset can bind to it directly. The effective result
+is clamped to 0-100%.
 
-`ItemManager.GetItem` exposes persistent weapon condition directly as the
-normalized `item.health` field. It does not expose `GetHealth`, `GetMaxHealth`,
-or a maximum-health field, so the normalized maximum is treated as `1.0`.
-Missing condition data fails open and is logged.
+The current proven gate evaluates `Sharpening.GetTotalQuality()` immediately
+after native `Sharpening.Start`. If the value is below the effective threshold,
+the wrapper calls the captured native `Sharpening.Stop`, closes the item
+selection UI, and shows the localized rejection message. Missing skill,
+threshold, or live-condition data fails open and leaves vanilla sharpening
+untouched.
 
-`Sharpening.GetTotalQuality()` remains observational. Tests showed item health
-changing from about `0.235` to `0.246` while total quality changed from about
-`0.712` to `0.759`, proving these values are not directly interchangeable.
-Mapping total quality to weapon quality tiers and condition is future research.
+Persistent item health and sharpening total quality are known to be distinct
+systems. Mapping the authored condition curve to a more direct persistent
+health signal remains a separate research task.
 
-The poller captures the player's `craftsmanship` skill at startup. It stops when
-the wrapped `Sharpening.Stop` returns, when an occupied grindstone becomes
-unoccupied, or after a two-minute safety timeout. These stop paths are
-diagnostic hypotheses to validate in the game. No sharpening behavior is
-changed by the current version.
+### Rejection messages
+
+Failed repairs choose one of three localized messages for the evaluated
+Craftsmanship band: beginner 1-4, novice 5-9, apprentice 10-14, journeyman
+15-19, or master 20. Consecutive failures in the same band do not repeat the
+same message. `randomizeRejectionMessages` is enabled by default and is kept
+as a direct configuration value for a future mod-menu toggle.

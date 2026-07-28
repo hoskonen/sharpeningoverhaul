@@ -313,7 +313,10 @@ function hooks.InstallGrindstone()
         local skillLevel, skillError =
             condition.ReadCraftsmanshipLevel(user)
 
-        local minimumAllowed =
+        local minimumAllowed,
+            evaluatedSkillLevel,
+            baseMinimum,
+            minimumOffset =
             condition.GetMinimumCondition(skillLevel)
 
         if skillError then
@@ -329,6 +332,12 @@ function hooks.InstallGrindstone()
             .. " itemId=" .. tostring(itemId)
             .. " craftsmanship="
             .. tostring(skillLevel)
+            .. " evaluatedCraftsmanship="
+            .. tostring(evaluatedSkillLevel)
+            .. " baseMinimum="
+            .. tostring(baseMinimum)
+            .. " minimumOffset="
+            .. tostring(minimumOffset)
             .. " minimum="
             .. tostring(minimumAllowed)
         )
@@ -337,6 +346,10 @@ function hooks.InstallGrindstone()
             itemId = itemId,
             grindstone = self,
             skillLevel = skillLevel,
+            evaluatedSkillLevel =
+                evaluatedSkillLevel,
+            baseMinimum = baseMinimum,
+            minimumOffset = minimumOffset,
             minimumAllowed = minimumAllowed,
         }
 
