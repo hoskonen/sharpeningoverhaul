@@ -21,8 +21,7 @@ local function chooseMessage(band)
         return mod.Config.rejectionMessage, 1
     end
 
-    if mod.Config.randomizeRejectionMessages
-            ~= true
+    if not mod.Config.ShouldRandomizeMessages()
         or #messages == 1 then
 
         return messages[1], 1

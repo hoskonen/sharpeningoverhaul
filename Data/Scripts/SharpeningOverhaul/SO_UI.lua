@@ -7,11 +7,29 @@ local mod = SharpeningOverhaul
 
 mod.UI = {}
 
-function mod.Log(message)
+local function write(message)
     System.LogAlways(
         "[SharpeningOverhaul] "
         .. tostring(message)
     )
+end
+
+function mod.LogAlways(message)
+    write(message)
+end
+
+function mod.LogError(message)
+    write("ERROR: " .. tostring(message))
+end
+
+function mod.Log(message)
+    if mod.Config
+        and type(mod.Config.IsDebugEnabled)
+            == "function"
+        and mod.Config.IsDebugEnabled() then
+
+        write(message)
+    end
 end
 
 function mod.UI.ShowPlayerMessage(message)

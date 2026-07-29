@@ -5,14 +5,22 @@ SharpeningOverhaul = SharpeningOverhaul or {}
 
 local mod = SharpeningOverhaul
 
-mod.version = "0.3.0"
+mod.version = "0.4.0"
 
 -- Increment whenever hook wrapper implementations change.
-mod._runtimeRevision = 16
+mod._runtimeRevision = 17
 
 mod.Config = {
-    -- Authored in percentage points so a future mod-menu control can expose
-    -- the same units players see in the UI.
+    defaults = {
+        enabled = true,
+        difficultyOffsetPercent = 0,
+        craftsmanshipInfluencePercent = 100,
+        randomizeRejectionMessages = true,
+        debug = false,
+    },
+
+    -- Authored in percentage points so ModMenu exposes the same units players
+    -- see in the inventory UI.
     minimumConditionPercentBySkill = {
         [1] = 75,
         [2] = 73,
@@ -36,15 +44,7 @@ mod.Config = {
         [20] = 20,
     },
 
-    -- Menu-ready global difficulty adjustment. A future slider can bind to
-    -- this value without changing condition or hook code.
-    minimumConditionOffsetPercent = 0,
-
     rejectionMessage = "@ui_cannot_repair_lvl1_1",
-
-    -- Keep this as a direct setting so a future mod-menu toggle can bind to
-    -- it without changing the selection policy.
-    randomizeRejectionMessages = true,
 
     rejectionMessageBands = {
         {
@@ -102,11 +102,49 @@ mod.Config = {
 
 local config = mod.Config
 
+local function copyTable(source)
+    local result = {}
+
+    for key, value in pairs(source) do
+        result[key] = value
+    end
+
+    return result
+end
+
 local function clamp(value, minimum, maximum)
     return math.max(
         minimum,
         math.min(maximum, value)
     )
+end
+
+local values = mod._settingsValues
+
+if type(values) ~= "table" then
+    values = copyTable(config.defaults)
+    mod._settingsValues = values
+else
+    for key, value in pairs(config.defaults) do
+        if values[key] == nil then
+            values[key] = value
+        end
+    end
+end
+
+config.values = values
+
+function config.IsEnabled()
+    return values.enabled == true
+end
+
+function config.IsDebugEnabled()
+    return values.debug == true
+end
+
+function config.ShouldRandomizeMessages()
+    return values.randomizeRejectionMessages
+        == true
 end
 
 function config.GetMinimumCondition(skillLevel)
@@ -132,16 +170,47 @@ function config.GetMinimumCondition(skillLevel)
     end
 
     local offsetPercent =
-        config.minimumConditionOffsetPercent
+        tonumber(values.difficultyOffsetPercent)
 
-    if type(offsetPercent) ~= "number"
+    if offsetPercent == nil
         or offsetPercent ~= offsetPercent then
 
         offsetPercent = 0
     end
 
+    offsetPercent = clamp(
+        offsetPercent,
+        -20,
+        20
+    )
+
+    local influencePercent = tonumber(
+        values.craftsmanshipInfluencePercent
+    )
+
+    if influencePercent == nil
+        or influencePercent
+            ~= influencePercent then
+
+        influencePercent = 100
+    end
+
+    influencePercent = clamp(
+        influencePercent,
+        50,
+        150
+    )
+
+    -- Fifty percent is the neutral pivot. Scaling the authored curve around
+    -- it changes how strongly Craftsmanship matters without changing overall
+    -- difficulty at the pivot.
+    local shapedPercent =
+        50
+        + (basePercent - 50)
+        * (influencePercent / 100)
+
     local effectivePercent = clamp(
-        basePercent + offsetPercent,
+        shapedPercent + offsetPercent,
         0,
         100
     )
@@ -149,7 +218,9 @@ function config.GetMinimumCondition(skillLevel)
     return effectivePercent / 100,
         evaluatedSkillLevel,
         basePercent / 100,
-        offsetPercent / 100
+        offsetPercent / 100,
+        influencePercent / 100,
+        shapedPercent / 100
 end
 
 function config.GetRejectionMessageBand(

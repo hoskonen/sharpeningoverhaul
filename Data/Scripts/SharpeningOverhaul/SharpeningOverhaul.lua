@@ -47,13 +47,17 @@ mod.Util = nil
 mod.StopQualityPoller = nil
 mod._qualitySession = nil
 
--- Reset current modules so every reload receives one coherent implementation.
+-- Reset replaceable modules so every reload receives one coherent
+-- implementation. Settings state and stable ModMenu listener closures remain
+-- on the root table across reloads.
 mod.Config = nil
 mod.UI = nil
 mod.Condition = nil
 mod.Selection = nil
 mod.Hooks = nil
 mod.Log = nil
+mod.LogAlways = nil
+mod.LogError = nil
 
 Script.ReloadScript(
     "Scripts/SharpeningOverhaul/SO_Config.lua"
@@ -61,6 +65,10 @@ Script.ReloadScript(
 
 Script.ReloadScript(
     "Scripts/SharpeningOverhaul/SO_UI.lua"
+)
+
+Script.ReloadScript(
+    "Scripts/SharpeningOverhaul/SO_Settings.lua"
 )
 
 Script.ReloadScript(
@@ -75,10 +83,30 @@ Script.ReloadScript(
     "Scripts/SharpeningOverhaul/SO_Hooks.lua"
 )
 
+Script.ReloadScript(
+    "Scripts/SharpeningOverhaul/SO_ModMenu.lua"
+)
+
 local function modulesReady()
     return type(mod.Config) == "table"
+        and type(mod.Config.IsEnabled)
+            == "function"
+        and type(mod.Config.IsDebugEnabled)
+            == "function"
+        and type(mod.Config.GetMinimumCondition)
+            == "function"
         and type(mod.Log) == "function"
+        and type(mod.LogAlways) == "function"
+        and type(mod.LogError) == "function"
         and type(mod.UI) == "table"
+        and type(mod.Settings) == "table"
+        and type(mod.Settings.Initialize)
+            == "function"
+        and type(mod.Settings.GetSource)
+            == "function"
+        and type(mod.ModMenu) == "table"
+        and type(mod.ModMenu.Register)
+            == "function"
         and type(mod.Condition) == "table"
         and type(mod.Selection) == "table"
         and type(mod.Hooks) == "table"
@@ -91,20 +119,25 @@ end
 function mod.OnGameplayStarted()
     mod._pendingSelection = nil
 
-    local log =
-        type(mod.Log) == "function"
-        and mod.Log
-        or rawLog
-
-    log(
-        "initialized on OnGameplayStarted"
-        .. " version=" .. tostring(mod.version)
-    )
-
     if not modulesReady() then
-        log("ERROR: one or more core modules are unavailable")
+        rawLog(
+            "ERROR: one or more core modules are unavailable"
+        )
+
         return
     end
+
+    mod.Settings.Initialize()
+    mod.ModMenu.Register()
+
+    mod.LogAlways(
+        "initialized on OnGameplayStarted"
+        .. " version=" .. tostring(mod.version)
+        .. " enabled="
+        .. tostring(mod.Config.IsEnabled())
+        .. " settings="
+        .. tostring(mod.Settings.GetSource())
+    )
 
     local sharpeningInstalled =
         mod.Hooks.InstallSharpening()
@@ -115,8 +148,8 @@ function mod.OnGameplayStarted()
     if not sharpeningInstalled
         or not grindstoneInstalled then
 
-        log(
-            "ERROR: one or more hooks failed to install"
+        mod.LogError(
+            "one or more hooks failed to install"
         )
     end
 end

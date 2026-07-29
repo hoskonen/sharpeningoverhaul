@@ -1,10 +1,6 @@
 -- Sharpening Overhaul system entry point.
 -- KCD2 Lua 5.1.
 
-System.LogAlways(
-    "[SharpeningOverhaul] loading"
-)
-
 Script.ReloadScript(
     "Scripts/SharpeningOverhaul/SharpeningOverhaul.lua"
 )
@@ -35,11 +31,6 @@ elseif UIAction
         )
 
         mod._gameplayListenerBound = true
-
-        System.LogAlways(
-            "[SharpeningOverhaul]"
-            .. " OnGameplayStarted listener registered"
-        )
     end
 else
     System.LogAlways(

@@ -11,6 +11,14 @@ local hooks = mod.Hooks
 local condition = mod.Condition
 local selection = mod.Selection
 local log = mod.Log
+local errorLog = mod.LogError
+
+local function isEnabled()
+    return mod.Config
+        and type(mod.Config.IsEnabled)
+            == "function"
+        and mod.Config.IsEnabled()
+end
 
 local function restoreLegacySharpeningStop(
     sharpening,
@@ -29,7 +37,7 @@ local function restoreLegacySharpeningStop(
     end)
 
     if not ok then
-        log(
+        errorLog(
             "could not restore legacy Sharpening.Stop wrapper: "
             .. tostring(err)
         )
@@ -46,7 +54,7 @@ function hooks.InstallSharpening()
     local hook = mod._sharpeningHook
 
     if type(sharpening) ~= "table" then
-        log("Sharpening ScriptBind table unavailable")
+        errorLog("Sharpening ScriptBind table unavailable")
         return false
     end
 
@@ -91,7 +99,7 @@ function hooks.InstallSharpening()
         or type(sharpening.GetTotalQuality)
             ~= "function" then
 
-        log(
+        errorLog(
             "Sharpening hooks unavailable:"
             .. " Start=" .. type(originalStart)
             .. " Stop=" .. type(originalStop)
@@ -114,6 +122,10 @@ function hooks.InstallSharpening()
             grindstoneId,
             itemId
         )
+
+        if not isEnabled() then
+            return result
+        end
 
         -- Sharpening.Start may be called outside the player weapon-selection
         -- route. Those calls remain entirely vanilla.
@@ -191,8 +203,8 @@ function hooks.InstallSharpening()
                 context.skillLevel
             )
         else
-            log(
-                "ERROR: rejected sharpening session"
+            errorLog(
+                "rejected sharpening session"
                 .. " could not be stopped"
             )
         end
@@ -205,7 +217,7 @@ function hooks.InstallSharpening()
     end)
 
     if not ok then
-        log(
+        errorLog(
             "could not install Sharpening.Start hook: "
             .. tostring(err)
         )
@@ -246,7 +258,7 @@ local function restoreLegacyGrindstoneOnUsed(
     end)
 
     if not ok then
-        log(
+        errorLog(
             "could not restore legacy Grindstone.OnUsed wrapper: "
             .. tostring(err)
         )
@@ -263,7 +275,7 @@ function hooks.InstallGrindstone()
     local hook = mod._grindstoneHook
 
     if type(grindstone) ~= "table" then
-        log("Grindstone entity script unavailable")
+        errorLog("Grindstone entity script unavailable")
         return false
     end
 
@@ -298,7 +310,7 @@ function hooks.InstallGrindstone()
     if type(originalOnInventoryItemUsed)
         ~= "function" then
 
-        log(
+        errorLog(
             "Grindstone.OnInventoryItemUsed unavailable"
         )
 
@@ -309,6 +321,15 @@ function hooks.InstallGrindstone()
         self,
         itemId
     )
+        if not isEnabled() then
+            mod._pendingSelection = nil
+
+            return originalOnInventoryItemUsed(
+                self,
+                itemId
+            )
+        end
+
         local user = rawget(_G, "player")
         local skillLevel, skillError =
             condition.ReadCraftsmanshipLevel(user)
@@ -316,7 +337,9 @@ function hooks.InstallGrindstone()
         local minimumAllowed,
             evaluatedSkillLevel,
             baseMinimum,
-            minimumOffset =
+            minimumOffset,
+            craftsmanshipInfluence,
+            shapedMinimum =
             condition.GetMinimumCondition(skillLevel)
 
         if skillError then
@@ -338,6 +361,10 @@ function hooks.InstallGrindstone()
             .. tostring(baseMinimum)
             .. " minimumOffset="
             .. tostring(minimumOffset)
+            .. " craftsmanshipInfluence="
+            .. tostring(craftsmanshipInfluence)
+            .. " shapedMinimum="
+            .. tostring(shapedMinimum)
             .. " minimum="
             .. tostring(minimumAllowed)
         )
@@ -350,6 +377,9 @@ function hooks.InstallGrindstone()
                 evaluatedSkillLevel,
             baseMinimum = baseMinimum,
             minimumOffset = minimumOffset,
+            craftsmanshipInfluence =
+                craftsmanshipInfluence,
+            shapedMinimum = shapedMinimum,
             minimumAllowed = minimumAllowed,
         }
 
@@ -362,8 +392,8 @@ function hooks.InstallGrindstone()
         mod._pendingSelection = nil
 
         if not ok then
-            log(
-                "ERROR: vanilla"
+            errorLog(
+                "vanilla"
                 .. " Grindstone.OnInventoryItemUsed failed: "
                 .. tostring(result)
             )
@@ -380,7 +410,7 @@ function hooks.InstallGrindstone()
     end)
 
     if not ok then
-        log(
+        errorLog(
             "could not install"
             .. " Grindstone.OnInventoryItemUsed hook: "
             .. tostring(err)
