@@ -42,6 +42,16 @@ mod.Config = {
         [18] = 26,
         [19] = 23,
         [20] = 20,
+        [21] = 17,
+        [22] = 14,
+        [23] = 11,
+        [24] = 8,
+        [25] = 5,
+        [26] = 5,
+        [27] = 5,
+        [28] = 5,
+        [29] = 5,
+        [30] = 5,
     },
 
     rejectionMessage = "@ui_cannot_repair_lvl1_1",
@@ -90,7 +100,7 @@ mod.Config = {
         {
             name = "master",
             minimumSkill = 20,
-            maximumSkill = 20,
+            maximumSkill = 30,
             messages = {
                 "@ui_cannot_repair_lvl5_1",
                 "@ui_cannot_repair_lvl5_2",
@@ -157,7 +167,7 @@ function config.GetMinimumCondition(skillLevel)
     local evaluatedSkillLevel = clamp(
         math.floor(skillLevel),
         1,
-        20
+        30
     )
 
     local basePercent =
@@ -235,7 +245,7 @@ function config.GetRejectionMessageBand(
     local evaluatedSkillLevel = clamp(
         math.floor(skillLevel),
         1,
-        20
+        30
     )
 
     for _, band in ipairs(

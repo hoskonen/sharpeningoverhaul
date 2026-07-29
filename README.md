@@ -54,8 +54,18 @@ The authored minimum-condition curve is:
 | 18 | 26% |
 | 19 | 23% |
 | 20 | 20% |
+| 21 | 17% |
+| 22 | 14% |
+| 23 | 11% |
+| 24 | 8% |
+| 25 | 5% |
+| 26 | 5% |
+| 27 | 5% |
+| 28 | 5% |
+| 29 | 5% |
+| 30 | 5% |
 
-Skill values are rounded down and clamped to levels 1-20. Missing skill,
+Skill values are rounded down and clamped to levels 1-30. Missing skill,
 threshold, or live-condition data fails open and leaves vanilla sharpening
 untouched.
 
@@ -123,6 +133,6 @@ Failure lines are grouped by evaluated Craftsmanship:
 - Novice: levels 5-9
 - Apprentice: levels 10-14
 - Journeyman: levels 15-19
-- Master: level 20
+- Master: levels 20-30
 
 Each band contains three localized messages.

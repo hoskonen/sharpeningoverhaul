@@ -67,7 +67,7 @@
         <Cell>This needs more than ordinary sharpening.</Cell>
     </Row>
 
-    <!-- Master (20): confidently diagnoses structural damage -->
+    <!-- Master (20-30): confidently diagnoses structural damage -->
     <Row>
         <Cell>ui_cannot_repair_lvl5_1</Cell>
         <Cell>The edge is spent. A grindstone will not restore it.</Cell>
