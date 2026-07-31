@@ -119,6 +119,12 @@ Capability detection produces the following behavior:
 | KCDUtils/LuaDB only | Persisted settings without a graphical menu |
 | Full stack | In-game settings with persistence |
 
+LuaUtils is an optional native condition adapter. When its read API is
+available, the mod evaluates the selected weapon before native sharpening
+starts and rejects an unsuitable weapon directly from the item-selection
+screen. Without LuaUtils, the existing `Sharpening.GetTotalQuality()` check
+runs immediately after `Sharpening.Start`, preserving standalone behavior.
+
 Settings use the KCDUtils LuaDB namespace `sharpeningoverhaul` and global key
 `settings:v1`. Writes are read back and verified. Invalid or missing fields
 fall back independently to their Lua defaults. Slider changes apply

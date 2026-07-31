@@ -13,6 +13,92 @@ local selection = mod.Selection
 local log = mod.Log
 local errorLog = mod.LogError
 
+local function formatProbeNumber(value)
+    if type(value) == "number" then
+        return string.format("%.6f", value)
+    end
+
+    return tostring(value)
+end
+
+local function formatProbeDelta(left, right)
+    if type(left) ~= "number"
+        or type(right) ~= "number" then
+
+        return "nil"
+    end
+
+    return string.format("%.6f", left - right)
+end
+
+local function probeLuaUtilsItem(
+    phase,
+    itemId,
+    totalQuality
+)
+    local capabilities =
+        condition.GetLuaUtilsCapabilities()
+
+    if not capabilities.readAvailable then
+        return nil,
+            "LuaUtils read API unavailable"
+    end
+
+    local snapshot, probeError =
+        condition.ReadLuaUtilsSnapshot(itemId)
+
+    if not snapshot then
+        mod.LogAlways(
+            "LuaUtils item probe failed"
+            .. " phase=" .. tostring(phase)
+            .. " itemId=" .. tostring(itemId)
+            .. " error=" .. tostring(probeError)
+        )
+
+        return nil, probeError
+    end
+
+    local item = snapshot.item
+
+    mod.LogAlways(
+        "LuaUtils item snapshot"
+        .. " phase=" .. tostring(phase)
+        .. " itemId=" .. tostring(itemId)
+        .. " className=" .. tostring(item.className)
+        .. " type=" .. tostring(item.type)
+        .. " rawHealth="
+        .. formatProbeNumber(item.health)
+        .. " exCondition="
+        .. formatProbeNumber(item.condition)
+        .. " directCondition="
+        .. formatProbeNumber(snapshot.condition)
+        .. " totalQuality="
+        .. formatProbeNumber(totalQuality)
+        .. " exVsDirectDelta="
+        .. formatProbeDelta(
+            item.condition,
+            snapshot.condition
+        )
+        .. " directVsTotalDelta="
+        .. formatProbeDelta(
+            snapshot.condition,
+            totalQuality
+        )
+        .. " exQuality="
+        .. tostring(item.quality)
+        .. " directQuality="
+        .. tostring(snapshot.quality)
+        .. " exMaxQuality="
+        .. tostring(item.maxQuality)
+        .. " directMaxQuality="
+        .. tostring(snapshot.maxQuality)
+        .. " equipped="
+        .. tostring(item.isEquipped)
+    )
+
+    return snapshot, nil
+end
+
 local function isEnabled()
     return mod.Config
         and type(mod.Config.IsEnabled)
@@ -135,8 +221,25 @@ function hooks.InstallSharpening()
             return result
         end
 
+        if context.gateMode
+            == "luautils_prevalidated" then
+
+            log(
+                "after-start condition fallback skipped"
+                .. " gateMode=luautils_prevalidated"
+            )
+
+            return result
+        end
+
         local liveCondition, conditionError =
             condition.ReadTotalQuality(userId)
+
+        probeLuaUtilsItem(
+            "after_start",
+            itemId,
+            liveCondition
+        )
 
         if liveCondition == nil then
             log(
@@ -185,6 +288,12 @@ function hooks.InstallSharpening()
         local stopOk, stopResult = pcall(
             originalStop,
             userId
+        )
+
+        probeLuaUtilsItem(
+            "after_stop",
+            itemId,
+            nil
         )
 
         log(
@@ -369,8 +478,95 @@ function hooks.InstallGrindstone()
             .. tostring(minimumAllowed)
         )
 
+        local luaUtilsSnapshot,
+            luaUtilsError =
+            probeLuaUtilsItem(
+                "selected",
+                itemId,
+                nil
+            )
+
+        local gateMode =
+            "total_quality_fallback"
+
+        if luaUtilsSnapshot
+            and minimumAllowed ~= nil then
+
+            gateMode =
+                "luautils_prevalidated"
+
+            local selectedCondition =
+                luaUtilsSnapshot.condition
+
+            if selectedCondition
+                < minimumAllowed then
+
+                mod._pendingSelection = nil
+
+                log(
+                    "lower condition pre-start rejection"
+                    .. " condition="
+                    .. string.format(
+                        "%.6f",
+                        selectedCondition
+                    )
+                    .. " minimum="
+                    .. string.format(
+                        "%.6f",
+                        minimumAllowed
+                    )
+                    .. " craftsmanship="
+                    .. tostring(skillLevel)
+                    .. " itemId="
+                    .. tostring(itemId)
+                )
+
+                local closeRequested =
+                    selection.RejectTooDamagedAtSelection(
+                        skillLevel
+                    )
+
+                if closeRequested then
+                    return nil
+                end
+
+                gateMode =
+                    "total_quality_fallback"
+
+                log(
+                    "pre-start close failed;"
+                    .. " using total-quality fallback"
+                )
+            else
+                log(
+                    "weapon prevalidated before sharpening"
+                    .. " condition="
+                    .. string.format(
+                        "%.6f",
+                        selectedCondition
+                    )
+                    .. " minimum="
+                    .. string.format(
+                        "%.6f",
+                        minimumAllowed
+                    )
+                )
+            end
+        elseif luaUtilsError
+            and luaUtilsError
+                ~= "LuaUtils read API unavailable" then
+
+            log(
+                "LuaUtils pre-start read failed;"
+                .. " using total-quality fallback"
+                .. " error="
+                .. tostring(luaUtilsError)
+            )
+        end
+
         mod._pendingSelection = {
             itemId = itemId,
+            gateMode = gateMode,
             grindstone = self,
             skillLevel = skillLevel,
             evaluatedSkillLevel =

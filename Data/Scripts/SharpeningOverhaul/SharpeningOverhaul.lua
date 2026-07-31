@@ -139,6 +139,33 @@ function mod.OnGameplayStarted()
         .. tostring(mod.Settings.GetSource())
     )
 
+    local luaUtils =
+        mod.Condition.GetLuaUtilsCapabilities()
+
+    mod.LogAlways(
+        "LuaUtils API probe"
+        .. " available="
+        .. tostring(luaUtils.available)
+        .. " readAvailable="
+        .. tostring(luaUtils.readAvailable)
+        .. " writeAvailable="
+        .. tostring(luaUtils.writeAvailable)
+        .. " ItemManager="
+        .. tostring(luaUtils.itemManager)
+        .. " GetItemEx="
+        .. tostring(luaUtils.getItemEx)
+        .. " GetItemCondition="
+        .. tostring(luaUtils.getItemCondition)
+        .. " GetItemQuality="
+        .. tostring(luaUtils.getItemQuality)
+        .. " GetItemMaxQuality="
+        .. tostring(luaUtils.getItemMaxQuality)
+        .. " SetItemCondition="
+        .. tostring(luaUtils.setItemCondition)
+        .. " SetItemQuality="
+        .. tostring(luaUtils.setItemQuality)
+    )
+
     local sharpeningInstalled =
         mod.Hooks.InstallSharpening()
 

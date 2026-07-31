@@ -8,7 +8,7 @@ local mod = SharpeningOverhaul
 mod.version = "0.4.0"
 
 -- Increment whenever hook wrapper implementations change.
-mod._runtimeRevision = 17
+mod._runtimeRevision = 20
 
 mod.Config = {
     defaults = {

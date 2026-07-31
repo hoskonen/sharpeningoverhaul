@@ -68,6 +68,34 @@ local function chooseMessage(band)
     return selected.message, selected.index
 end
 
+function selection.CloseItemSelection()
+    local uiAction = rawget(_G, "UIAction")
+
+    if uiAction == nil
+        or type(uiAction.CallFunction)
+            ~= "function" then
+
+        return false, nil,
+            "UIAction.CallFunction unavailable"
+    end
+
+    local ok, result = pcall(
+        uiAction.CallFunction,
+        "ItemSelection",
+        -1,
+        "Close",
+        true
+    )
+
+    if not ok then
+        return false, nil, tostring(result)
+    end
+
+    return true,
+        "UIAction.ItemSelection.Close",
+        nil
+end
+
 function selection.ShowTooDamagedMessage(
     skillLevel
 )
@@ -97,4 +125,36 @@ function selection.ShowTooDamagedMessage(
     mod.UI.ShowPlayerMessage(
         message
     )
+end
+
+function selection.RejectTooDamagedAtSelection(
+    skillLevel
+)
+    local closeRequested,
+        closeRoute,
+        closeError =
+        selection.CloseItemSelection()
+
+    mod.Log(
+        "pre-start selection rejected"
+        .. " reason=too_damaged"
+        .. " craftsmanship="
+        .. tostring(skillLevel)
+        .. " closeRequested="
+        .. tostring(closeRequested)
+        .. " closeRoute="
+        .. tostring(closeRoute)
+        .. (
+            closeError
+            and " closeError="
+                .. tostring(closeError)
+            or ""
+        )
+    )
+
+    if closeRequested then
+        selection.ShowTooDamagedMessage(skillLevel)
+    end
+
+    return closeRequested, closeRoute, closeError
 end
