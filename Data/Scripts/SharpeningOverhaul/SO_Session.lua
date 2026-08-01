@@ -138,6 +138,7 @@ function sessionApi.Start(context)
         minigameApi.GetCapabilities()
 
     if not config
+        or not mod.Config.IsUpperLimitEnabled()
         or not capabilities.available then
 
         return false,
@@ -207,9 +208,13 @@ function sessionApi.Start(context)
         state.timerId = nil
         state.ticks = state.ticks + 1
 
-        if not mod.Config.IsEnabled() then
+        if not mod.Config.IsEnabled()
+            or not mod.Config.IsUpperLimitEnabled() then
+
             sessionApi.Stop(
-                "mod disabled",
+                not mod.Config.IsEnabled()
+                    and "mod disabled"
+                    or "upper limit disabled",
                 false
             )
 

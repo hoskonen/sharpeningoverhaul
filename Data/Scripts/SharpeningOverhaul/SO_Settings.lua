@@ -11,9 +11,16 @@ local settings = mod.Settings
 local config = mod.Config
 local DB_NAMESPACE = "sharpeningoverhaul"
 local SETTINGS_KEY = "settings:v1"
+local SETTINGS_VERSION = 2
 
 local FIELD_RULES = {
     enabled = {
+        kind = "boolean",
+    },
+    lowerLimitEnabled = {
+        kind = "boolean",
+    },
+    upperLimitEnabled = {
         kind = "boolean",
     },
     difficultyOffsetPercent = {
@@ -22,6 +29,16 @@ local FIELD_RULES = {
         maximum = 20,
     },
     craftsmanshipInfluencePercent = {
+        kind = "integer",
+        minimum = 50,
+        maximum = 150,
+    },
+    upperConditionOffsetPercent = {
+        kind = "integer",
+        minimum = -20,
+        maximum = 20,
+    },
+    upperCraftsmanshipInfluencePercent = {
         kind = "integer",
         minimum = 50,
         maximum = 150,
@@ -182,7 +199,7 @@ end
 
 local function buildRecord()
     local record = {
-        version = 1,
+        version = SETTINGS_VERSION,
     }
 
     for key, rule in pairs(FIELD_RULES) do
@@ -386,10 +403,26 @@ function settings.Set(
     settings._dirty = true
     settings._source = "session"
 
-    if key == "enabled"
-        and not normalized then
+    if (
+            key == "enabled"
+            or key == "lowerLimitEnabled"
+            or key == "upperLimitEnabled"
+        ) and not normalized then
 
         mod._pendingSelection = nil
+    end
+
+    if (
+            key == "enabled"
+            or key == "upperLimitEnabled"
+        ) and not normalized
+        and mod.Session
+        and type(mod.Session.Stop) == "function" then
+
+        mod.Session.Stop(
+            tostring(key) .. " disabled",
+            false
+        )
     end
 
     debugLog(
@@ -418,6 +451,32 @@ function settings.SetEnabled(
     )
 end
 
+function settings.SetLowerLimitEnabled(
+    value,
+    source,
+    persist
+)
+    return settings.Set(
+        "lowerLimitEnabled",
+        value,
+        source,
+        persist
+    )
+end
+
+function settings.SetUpperLimitEnabled(
+    value,
+    source,
+    persist
+)
+    return settings.Set(
+        "upperLimitEnabled",
+        value,
+        source,
+        persist
+    )
+end
+
 function settings.SetDifficultyOffset(
     value,
     source,
@@ -438,6 +497,32 @@ function settings.SetCraftsmanshipInfluence(
 )
     return settings.Set(
         "craftsmanshipInfluencePercent",
+        value,
+        source,
+        persist
+    )
+end
+
+function settings.SetUpperConditionOffset(
+    value,
+    source,
+    persist
+)
+    return settings.Set(
+        "upperConditionOffsetPercent",
+        value,
+        source,
+        persist
+    )
+end
+
+function settings.SetUpperCraftsmanshipInfluence(
+    value,
+    source,
+    persist
+)
+    return settings.Set(
+        "upperCraftsmanshipInfluencePercent",
         value,
         source,
         persist

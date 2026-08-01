@@ -95,6 +95,12 @@ function menu.BuildSettings()
     local enabledValue =
         values.enabled and 1 or 0
 
+    local lowerLimitValue =
+        values.lowerLimitEnabled and 1 or 0
+
+    local upperLimitValue =
+        values.upperLimitEnabled and 1 or 0
+
     local randomizeValue =
         values.randomizeRejectionMessages
         and 1
@@ -113,22 +119,22 @@ function menu.BuildSettings()
 
     MCM.AddToggle(
         MOD_ID,
-        "enabled",
+        "mod_enabled",
         "Enable",
-        "Enable the Craftsmanship-based sharpening condition gate. When disabled, grindstones use the unmodified vanilla behavior.",
+        "Enable Sharpening Overhaul. When disabled, both condition limits are bypassed and grindstones use the unmodified vanilla behavior.",
         controlDefault(
             defaults.enabled and 1 or 0,
             enabledValue
         )
     )
 
-    setCurrentValue("enabled", enabledValue)
+    setCurrentValue("mod_enabled", enabledValue)
 
     MCM.AddToggle(
         MOD_ID,
         "randomize_messages",
-        "Randomize Failure Messages",
-        "Choose among three localized failure lines for Henry's current Craftsmanship range. Disable this to always use the first line.",
+        "Randomize Messages",
+        "Choose among localized lines for damaged weapons and sharpening limits. Disable this to always use the first line in each message group.",
         controlDefault(
             defaults.randomizeRejectionMessages
                 and 1
@@ -144,15 +150,31 @@ function menu.BuildSettings()
 
     MCM.AddCategory(
         MOD_ID,
-        "Repair Difficulty",
-        "Adjust the minimum visible weapon condition Henry can sharpen. The two controls combine, and the final requirement is limited to 0-100%. They never write internal item health."
+        "Lower Sharpening Limit",
+        "Control how badly damaged a weapon may be before Henry lacks the skill to sharpen it. This limit is checked before the minigame starts when LuaUtils is available."
+    )
+
+    MCM.AddToggle(
+        MOD_ID,
+        "lower_limit_enabled",
+        "Enable Lower Limit",
+        "Reject weapons whose displayed condition is below Henry's Craftsmanship-based minimum. Disable this to allow damaged weapons while retaining the upper sharpening limit.",
+        controlDefault(
+            defaults.lowerLimitEnabled and 1 or 0,
+            lowerLimitValue
+        )
+    )
+
+    setCurrentValue(
+        "lower_limit_enabled",
+        lowerLimitValue
     )
 
     MCM.AddSlider(
         MOD_ID,
         "difficulty_offset",
-        "Overall Difficulty",
-        "Shift every minimum-condition requirement by percentage points. 0 uses the authored difficulty. Positive values require a healthier weapon and make sharpening harder; negative values allow more damaged weapons and make it easier.",
+        "Minimum Condition Offset",
+        "Shift every minimum-condition requirement by percentage points. Positive values require a healthier weapon and make repair harder; negative values allow more damaged weapons. 0 uses the authored lower curve.",
         -20,
         20,
         1,
@@ -171,8 +193,8 @@ function menu.BuildSettings()
     MCM.AddSlider(
         MOD_ID,
         "craftsmanship_influence",
-        "Craftsmanship Influence",
-        "Control how strongly Craftsmanship changes the repair limit. 100% uses the authored curve. Lower values compress all levels toward a 50% condition requirement; higher values make beginners less capable and masters more capable.",
+        "Lower Skill Influence",
+        "Control how strongly Craftsmanship changes the minimum repair condition. 100% uses the authored curve. Lower values compress levels toward a 50% minimum; higher values make the difference between beginners and masters stronger.",
         50,
         150,
         5,
@@ -187,6 +209,69 @@ function menu.BuildSettings()
     setCurrentValue(
         "craftsmanship_influence",
         values.craftsmanshipInfluencePercent
+    )
+
+    MCM.AddCategory(
+        MOD_ID,
+        "Upper Sharpening Limit",
+        "Control the best displayed condition Henry can produce. Reaching this limit exits through the native ESC/back route and preserves the result. When the lower limit is enabled, the final maximum stays at least one percentage point above the minimum."
+    )
+
+    MCM.AddToggle(
+        MOD_ID,
+        "upper_limit_enabled",
+        "Enable Upper Limit",
+        "Stop sharpening when the weapon reaches Henry's Craftsmanship-based maximum. Weapons already at or above that maximum are rejected before the minigame starts.",
+        controlDefault(
+            defaults.upperLimitEnabled and 1 or 0,
+            upperLimitValue
+        )
+    )
+
+    setCurrentValue(
+        "upper_limit_enabled",
+        upperLimitValue
+    )
+
+    MCM.AddSlider(
+        MOD_ID,
+        "upper_condition_offset",
+        "Maximum Condition Offset",
+        "Shift every maximum-condition cap by percentage points. Positive values let Henry sharpen further and make the mechanic easier; negative values lower his attainable condition. 0 uses the authored upper curve.",
+        -20,
+        20,
+        1,
+        controlDefault(
+            defaults.upperConditionOffsetPercent,
+            values.upperConditionOffsetPercent
+        ),
+        "%"
+    )
+
+    setCurrentValue(
+        "upper_condition_offset",
+        values.upperConditionOffsetPercent
+    )
+
+    MCM.AddSlider(
+        MOD_ID,
+        "upper_craftsmanship_influence",
+        "Upper Skill Influence",
+        "Control how strongly Craftsmanship limits the best attainable condition. 100% uses the authored curve. Lower values move non-master caps toward 100%; higher values make low-skill sharpening more restrictive. Mastery at 100% is unaffected unless the offset is negative.",
+        50,
+        150,
+        5,
+        controlDefault(
+            defaults
+                .upperCraftsmanshipInfluencePercent,
+            values.upperCraftsmanshipInfluencePercent
+        ),
+        "%"
+    )
+
+    setCurrentValue(
+        "upper_craftsmanship_influence",
+        values.upperCraftsmanshipInfluencePercent
     )
 
     MCM.AddCategory(
@@ -219,11 +304,31 @@ function menu.OnValueChanged(
         return
     end
 
-    if settingId == "enabled" then
+    if settingId == "mod_enabled" then
         local enabled = toggleValue(value)
 
         if enabled ~= nil then
             settings.SetEnabled(
+                enabled,
+                "mcm",
+                true
+            )
+        end
+    elseif settingId == "lower_limit_enabled" then
+        local enabled = toggleValue(value)
+
+        if enabled ~= nil then
+            settings.SetLowerLimitEnabled(
+                enabled,
+                "mcm",
+                true
+            )
+        end
+    elseif settingId == "upper_limit_enabled" then
+        local enabled = toggleValue(value)
+
+        if enabled ~= nil then
+            settings.SetUpperLimitEnabled(
                 enabled,
                 "mcm",
                 true
@@ -270,6 +375,48 @@ function menu.OnValueChanged(
         if influence ~= nil then
             local changed =
                 settings.SetCraftsmanshipInfluence(
+                    influence,
+                    "mcm",
+                    false
+                )
+
+            if changed then
+                settings.ScheduleSave(300)
+            end
+        end
+    elseif settingId
+            == "upper_condition_offset" then
+
+        local offset = integerValue(
+            value,
+            -20,
+            20
+        )
+
+        if offset ~= nil then
+            local changed =
+                settings.SetUpperConditionOffset(
+                    offset,
+                    "mcm",
+                    false
+                )
+
+            if changed then
+                settings.ScheduleSave(300)
+            end
+        end
+    elseif settingId
+            == "upper_craftsmanship_influence" then
+
+        local influence = integerValue(
+            value,
+            50,
+            150
+        )
+
+        if influence ~= nil then
+            local changed =
+                settings.SetUpperCraftsmanshipInfluence(
                     influence,
                     "mcm",
                     false

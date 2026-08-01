@@ -103,6 +103,10 @@ local function modulesReady()
             == "function"
         and type(mod.Config.IsDebugEnabled)
             == "function"
+        and type(mod.Config.IsLowerLimitEnabled)
+            == "function"
+        and type(mod.Config.IsUpperLimitEnabled)
+            == "function"
         and type(mod.Config.GetMinimumCondition)
             == "function"
         and type(mod.Config.GetMaximumCondition)
@@ -116,6 +120,15 @@ local function modulesReady()
             == "function"
         and type(mod.Settings.GetSource)
             == "function"
+        and type(mod.Settings.SetLowerLimitEnabled)
+            == "function"
+        and type(mod.Settings.SetUpperLimitEnabled)
+            == "function"
+        and type(mod.Settings.SetUpperConditionOffset)
+            == "function"
+        and type(
+            mod.Settings.SetUpperCraftsmanshipInfluence
+        ) == "function"
         and type(mod.ModMenu) == "table"
         and type(mod.ModMenu.Register)
             == "function"

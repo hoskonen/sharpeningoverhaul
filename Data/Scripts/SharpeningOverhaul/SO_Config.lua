@@ -8,13 +8,17 @@ local mod = SharpeningOverhaul
 mod.version = "0.4.0"
 
 -- Increment whenever hook wrapper implementations change.
-mod._runtimeRevision = 22
+mod._runtimeRevision = 23
 
 mod.Config = {
     defaults = {
         enabled = true,
+        lowerLimitEnabled = true,
+        upperLimitEnabled = true,
         difficultyOffsetPercent = 0,
         craftsmanshipInfluencePercent = 100,
+        upperConditionOffsetPercent = 0,
+        upperCraftsmanshipInfluencePercent = 100,
         randomizeRejectionMessages = true,
         debug = false,
     },
@@ -22,36 +26,36 @@ mod.Config = {
     -- Authored in percentage points so ModMenu exposes the same units players
     -- see in the inventory UI.
     minimumConditionPercentBySkill = {
-        [1] = 75,
-        [2] = 73,
-        [3] = 71,
-        [4] = 69,
-        [5] = 67,
-        [6] = 65,
-        [7] = 62,
-        [8] = 59,
-        [9] = 56,
-        [10] = 53,
-        [11] = 50,
-        [12] = 47,
-        [13] = 44,
-        [14] = 41,
-        [15] = 38,
+        [1] = 50,
+        [2] = 49,
+        [3] = 48,
+        [4] = 47,
+        [5] = 46,
+        [6] = 45,
+        [7] = 44,
+        [8] = 43,
+        [9] = 42,
+        [10] = 41,
+        [11] = 40,
+        [12] = 39,
+        [13] = 38,
+        [14] = 37,
+        [15] = 36,
         [16] = 34,
-        [17] = 30,
-        [18] = 26,
-        [19] = 23,
-        [20] = 20,
-        [21] = 17,
-        [22] = 14,
-        [23] = 11,
-        [24] = 8,
-        [25] = 5,
-        [26] = 5,
-        [27] = 5,
-        [28] = 5,
-        [29] = 5,
-        [30] = 5,
+        [17] = 33,
+        [18] = 32,
+        [19] = 31,
+        [20] = 30,
+        [21] = 29,
+        [22] = 28,
+        [23] = 27,
+        [24] = 26,
+        [25] = 25,
+        [26] = 24,
+        [27] = 23,
+        [28] = 22,
+        [29] = 21,
+        [30] = 20,
     },
 
     maximumConditionPercentBySkill = {
@@ -208,6 +212,14 @@ function config.IsEnabled()
     return values.enabled == true
 end
 
+function config.IsLowerLimitEnabled()
+    return values.lowerLimitEnabled == true
+end
+
+function config.IsUpperLimitEnabled()
+    return values.upperLimitEnabled == true
+end
+
 function config.IsDebugEnabled()
     return values.debug == true
 end
@@ -285,6 +297,10 @@ function config.GetMinimumCondition(skillLevel)
         100
     )
 
+    if not config.IsLowerLimitEnabled() then
+        effectivePercent = 0
+    end
+
     return effectivePercent / 100,
         evaluatedSkillLevel,
         basePercent / 100,
@@ -319,7 +335,55 @@ function config.GetMaximumCondition(
     end
 
     local maximumCondition =
-        clamp(basePercent / 100, 0, 1)
+        clamp(basePercent, 0, 100)
+
+    local offsetPercent = tonumber(
+        values.upperConditionOffsetPercent
+    )
+
+    if offsetPercent == nil
+        or offsetPercent ~= offsetPercent then
+
+        offsetPercent = 0
+    end
+
+    offsetPercent = clamp(
+        offsetPercent,
+        -20,
+        20
+    )
+
+    local influencePercent = tonumber(
+        values.upperCraftsmanshipInfluencePercent
+    )
+
+    if influencePercent == nil
+        or influencePercent ~= influencePercent then
+
+        influencePercent = 100
+    end
+
+    influencePercent = clamp(
+        influencePercent,
+        50,
+        150
+    )
+
+    -- One hundred percent condition is the neutral pivot. Increasing skill
+    -- influence lowers non-master caps and makes Craftsmanship matter more;
+    -- decreasing it moves those caps toward perfect condition.
+    local shapedPercent =
+        100
+        - (100 - maximumCondition)
+        * (influencePercent / 100)
+
+    local effectivePercent = clamp(
+        shapedPercent + offsetPercent,
+        0,
+        100
+    )
+
+    maximumCondition = effectivePercent / 100
 
     local adjustedForMinimum = false
 
@@ -337,9 +401,16 @@ function config.GetMaximumCondition(
         end
     end
 
+    if not config.IsUpperLimitEnabled() then
+        maximumCondition = nil
+    end
+
     return maximumCondition,
         evaluatedSkillLevel,
         basePercent / 100,
+        offsetPercent / 100,
+        influencePercent / 100,
+        shapedPercent / 100,
         adjustedForMinimum
 end
 

@@ -114,6 +114,10 @@ local function startUpperLimitSession(
     itemId,
     initialCondition
 )
+    if context.maximumAllowed == nil then
+        return
+    end
+
     local started, startError = session.Start({
         rawUserId = context.rawUserId,
         scriptUserId = scriptUserId,
@@ -514,6 +518,9 @@ function hooks.InstallGrindstone()
         local maximumAllowed,
             maximumEvaluatedSkill,
             baseMaximum,
+            maximumOffset,
+            maximumCraftsmanshipInfluence,
+            shapedMaximum,
             maximumAdjustedForMinimum =
             condition.GetMaximumCondition(
                 skillLevel,
@@ -547,6 +554,14 @@ function hooks.InstallGrindstone()
             .. tostring(minimumAllowed)
             .. " baseMaximum="
             .. tostring(baseMaximum)
+            .. " maximumOffset="
+            .. tostring(maximumOffset)
+            .. " maximumCraftsmanshipInfluence="
+            .. tostring(
+                maximumCraftsmanshipInfluence
+            )
+            .. " shapedMaximum="
+            .. tostring(shapedMaximum)
             .. " maximum="
             .. tostring(maximumAllowed)
             .. " maximumAdjustedForMinimum="
@@ -721,6 +736,10 @@ function hooks.InstallGrindstone()
             shapedMinimum = shapedMinimum,
             minimumAllowed = minimumAllowed,
             baseMaximum = baseMaximum,
+            maximumOffset = maximumOffset,
+            maximumCraftsmanshipInfluence =
+                maximumCraftsmanshipInfluence,
+            shapedMaximum = shapedMaximum,
             maximumAdjustedForMinimum =
                 maximumAdjustedForMinimum,
             maximumAllowed = maximumAllowed,
