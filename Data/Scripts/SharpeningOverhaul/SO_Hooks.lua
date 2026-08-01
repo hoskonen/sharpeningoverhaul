@@ -9,6 +9,7 @@ mod.Hooks = {}
 
 local hooks = mod.Hooks
 local condition = mod.Condition
+local session = mod.Session
 local selection = mod.Selection
 local log = mod.Log
 local errorLog = mod.LogError
@@ -104,6 +105,32 @@ local function isEnabled()
         and type(mod.Config.IsEnabled)
             == "function"
         and mod.Config.IsEnabled()
+end
+
+local function startUpperLimitSession(
+    context,
+    scriptUserId,
+    grindstoneId,
+    itemId,
+    initialCondition
+)
+    local started, startError = session.Start({
+        rawUserId = context.rawUserId,
+        scriptUserId = scriptUserId,
+        grindstoneId = grindstoneId,
+        grindstone = context.grindstone,
+        itemId = itemId,
+        initialCondition = initialCondition,
+        skillLevel = context.skillLevel,
+        upperLimit = context.maximumAllowed,
+    })
+
+    if not started then
+        log(
+            "upper limit session not started: "
+            .. tostring(startError)
+        )
+    end
 end
 
 local function restoreLegacySharpeningStop(
@@ -229,6 +256,14 @@ function hooks.InstallSharpening()
                 .. " gateMode=luautils_prevalidated"
             )
 
+            startUpperLimitSession(
+                context,
+                userId,
+                grindstoneId,
+                itemId,
+                context.selectedCondition
+            )
+
             return result
         end
 
@@ -264,6 +299,14 @@ function hooks.InstallSharpening()
                 )
                 .. " craftsmanship="
                 .. tostring(context.skillLevel)
+            )
+
+            startUpperLimitSession(
+                context,
+                userId,
+                grindstoneId,
+                itemId,
+                liveCondition
             )
 
             return result
@@ -440,6 +483,23 @@ function hooks.InstallGrindstone()
         end
 
         local user = rawget(_G, "player")
+        local rawUserId
+
+        if user
+            and type(user.GetRawId) == "function" then
+
+            local rawIdOk, value = pcall(
+                user.GetRawId,
+                user
+            )
+
+            if rawIdOk
+                and type(value) == "number" then
+
+                rawUserId = value
+            end
+        end
+
         local skillLevel, skillError =
             condition.ReadCraftsmanshipLevel(user)
 
@@ -450,6 +510,15 @@ function hooks.InstallGrindstone()
             craftsmanshipInfluence,
             shapedMinimum =
             condition.GetMinimumCondition(skillLevel)
+
+        local maximumAllowed,
+            maximumEvaluatedSkill,
+            baseMaximum,
+            maximumAdjustedForMinimum =
+            condition.GetMaximumCondition(
+                skillLevel,
+                minimumAllowed
+            )
 
         if skillError then
             log(
@@ -476,6 +545,14 @@ function hooks.InstallGrindstone()
             .. tostring(shapedMinimum)
             .. " minimum="
             .. tostring(minimumAllowed)
+            .. " baseMaximum="
+            .. tostring(baseMaximum)
+            .. " maximum="
+            .. tostring(maximumAllowed)
+            .. " maximumAdjustedForMinimum="
+            .. tostring(
+                maximumAdjustedForMinimum
+            )
         )
 
         local luaUtilsSnapshot,
@@ -489,13 +566,32 @@ function hooks.InstallGrindstone()
         local gateMode =
             "total_quality_fallback"
 
+        local selectedCondition
+        local upperLimitCapabilities =
+            mod.Minigame
+            and type(
+                mod.Minigame.GetCapabilities
+            ) == "function"
+            and mod.Minigame.GetCapabilities()
+
+        local upperLimitAvailable =
+            upperLimitCapabilities
+            and upperLimitCapabilities.available
+                == true
+
+        local upperComparisonEpsilon =
+            tonumber(
+                mod.Config.upperLimit
+                and mod.Config.upperLimit.comparisonEpsilon
+            ) or 0
+
         if luaUtilsSnapshot
             and minimumAllowed ~= nil then
 
             gateMode =
                 "luautils_prevalidated"
 
-            local selectedCondition =
+            selectedCondition =
                 luaUtilsSnapshot.condition
 
             if selectedCondition
@@ -537,6 +633,47 @@ function hooks.InstallGrindstone()
                     "pre-start close failed;"
                     .. " using total-quality fallback"
                 )
+            elseif maximumAllowed ~= nil
+                and upperLimitAvailable
+                and selectedCondition
+                    >= maximumAllowed
+                        - upperComparisonEpsilon then
+
+                mod._pendingSelection = nil
+
+                log(
+                    "upper condition pre-start rejection"
+                    .. " condition="
+                    .. string.format(
+                        "%.6f",
+                        selectedCondition
+                    )
+                    .. " maximum="
+                    .. string.format(
+                        "%.6f",
+                        maximumAllowed
+                    )
+                    .. " craftsmanship="
+                    .. tostring(skillLevel)
+                    .. " itemId="
+                    .. tostring(itemId)
+                )
+
+                local closeRequested =
+                    selection.RejectAtUpperLimit(
+                        skillLevel,
+                        selectedCondition,
+                        maximumAllowed
+                    )
+
+                if closeRequested then
+                    return nil
+                end
+
+                log(
+                    "upper pre-start close failed;"
+                    .. " allowing native start/exit fallback"
+                )
             else
                 log(
                     "weapon prevalidated before sharpening"
@@ -550,6 +687,8 @@ function hooks.InstallGrindstone()
                         "%.6f",
                         minimumAllowed
                     )
+                    .. " maximum="
+                    .. tostring(maximumAllowed)
                 )
             end
         elseif luaUtilsError
@@ -566,17 +705,25 @@ function hooks.InstallGrindstone()
 
         mod._pendingSelection = {
             itemId = itemId,
+            rawUserId = rawUserId,
+            selectedCondition = selectedCondition,
             gateMode = gateMode,
             grindstone = self,
             skillLevel = skillLevel,
             evaluatedSkillLevel =
                 evaluatedSkillLevel,
+            maximumEvaluatedSkill =
+                maximumEvaluatedSkill,
             baseMinimum = baseMinimum,
             minimumOffset = minimumOffset,
             craftsmanshipInfluence =
                 craftsmanshipInfluence,
             shapedMinimum = shapedMinimum,
             minimumAllowed = minimumAllowed,
+            baseMaximum = baseMaximum,
+            maximumAdjustedForMinimum =
+                maximumAdjustedForMinimum,
+            maximumAllowed = maximumAllowed,
         }
 
         local ok, result = pcall(

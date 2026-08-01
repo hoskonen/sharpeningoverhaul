@@ -198,6 +198,23 @@ function condition.GetMinimumCondition(skillLevel)
     )
 end
 
+function condition.GetMaximumCondition(
+    skillLevel,
+    minimumCondition
+)
+    if type(mod.Config) ~= "table"
+        or type(mod.Config.GetMaximumCondition)
+            ~= "function" then
+
+        return nil
+    end
+
+    return mod.Config.GetMaximumCondition(
+        skillLevel,
+        minimumCondition
+    )
+end
+
 function condition.ReadTotalQuality(userId)
     local sharpening = rawget(_G, "Sharpening")
 

@@ -41,11 +41,13 @@ mod._pendingSelection = nil
 
 -- Remove public references left by discarded research modules.
 mod.Session = nil
+mod.Minigame = nil
 mod.ItemProbe = nil
 mod.DevTools = nil
 mod.Util = nil
 mod.StopQualityPoller = nil
 mod._qualitySession = nil
+mod._upperLimitSession = nil
 
 -- Reset replaceable modules so every reload receives one coherent
 -- implementation. Settings state and stable ModMenu listener closures remain
@@ -76,7 +78,15 @@ Script.ReloadScript(
 )
 
 Script.ReloadScript(
+    "Scripts/SharpeningOverhaul/SO_Minigame.lua"
+)
+
+Script.ReloadScript(
     "Scripts/SharpeningOverhaul/SO_Selection.lua"
+)
+
+Script.ReloadScript(
+    "Scripts/SharpeningOverhaul/SO_Session.lua"
 )
 
 Script.ReloadScript(
@@ -95,6 +105,8 @@ local function modulesReady()
             == "function"
         and type(mod.Config.GetMinimumCondition)
             == "function"
+        and type(mod.Config.GetMaximumCondition)
+            == "function"
         and type(mod.Log) == "function"
         and type(mod.LogAlways) == "function"
         and type(mod.LogError) == "function"
@@ -108,6 +120,12 @@ local function modulesReady()
         and type(mod.ModMenu.Register)
             == "function"
         and type(mod.Condition) == "table"
+        and type(mod.Minigame) == "table"
+        and type(mod.Minigame.RequestExit)
+            == "function"
+        and type(mod.Session) == "table"
+        and type(mod.Session.Start) == "function"
+        and type(mod.Session.Stop) == "function"
         and type(mod.Selection) == "table"
         and type(mod.Hooks) == "table"
         and type(mod.Hooks.InstallSharpening)
@@ -117,6 +135,15 @@ local function modulesReady()
 end
 
 function mod.OnGameplayStarted()
+    if mod.Session
+        and type(mod.Session.Stop) == "function" then
+
+        mod.Session.Stop(
+            "gameplay started",
+            false
+        )
+    end
+
     mod._pendingSelection = nil
 
     if not modulesReady() then
@@ -164,6 +191,19 @@ function mod.OnGameplayStarted()
         .. tostring(luaUtils.setItemCondition)
         .. " SetItemQuality="
         .. tostring(luaUtils.setItemQuality)
+    )
+
+    local minigameCapabilities =
+        mod.Minigame.GetCapabilities()
+
+    mod.LogAlways(
+        "LuaUtils minigame probe"
+        .. " available="
+        .. tostring(minigameCapabilities.available)
+        .. " Minigame="
+        .. tostring(minigameCapabilities.minigame)
+        .. " RequestExit="
+        .. tostring(minigameCapabilities.requestExit)
     )
 
     local sharpeningInstalled =

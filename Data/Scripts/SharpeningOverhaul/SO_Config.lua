@@ -8,7 +8,7 @@ local mod = SharpeningOverhaul
 mod.version = "0.4.0"
 
 -- Increment whenever hook wrapper implementations change.
-mod._runtimeRevision = 20
+mod._runtimeRevision = 22
 
 mod.Config = {
     defaults = {
@@ -53,6 +53,66 @@ mod.Config = {
         [29] = 5,
         [30] = 5,
     },
+
+    maximumConditionPercentBySkill = {
+        [1] = 76,
+        [2] = 76,
+        [3] = 77,
+        [4] = 77,
+        [5] = 78,
+        [6] = 78,
+        [7] = 79,
+        [8] = 79,
+        [9] = 80,
+        [10] = 80,
+        [11] = 81,
+        [12] = 82,
+        [13] = 83,
+        [14] = 84,
+        [15] = 85,
+        [16] = 86,
+        [17] = 87,
+        [18] = 88,
+        [19] = 89,
+        [20] = 90,
+        [21] = 92,
+        [22] = 94,
+        [23] = 96,
+        [24] = 98,
+        [25] = 100,
+        [26] = 100,
+        [27] = 100,
+        [28] = 100,
+        [29] = 100,
+        [30] = 100,
+    },
+
+    upperLimit = {
+        comparisonEpsilon = 0.0005,
+        pollIntervalMs = 50,
+        maxPollTicks = 2400, -- Two-minute safety limit.
+    },
+
+    upperAtLimitMessageGroup = {
+        name = "upper_at_limit",
+        messages = {
+            "@ui_cannot_improve_1",
+            "@ui_cannot_improve_2",
+            "@ui_cannot_improve_3",
+        },
+    },
+
+    upperReachedMessageGroup = {
+        name = "upper_reached",
+        messages = {
+            "@ui_sharpening_limit_1",
+            "@ui_sharpening_limit_2",
+            "@ui_sharpening_limit_3",
+        },
+    },
+
+    perfectConditionMessage =
+        "@ui_blade_already_perfect",
 
     rejectionMessage = "@ui_cannot_repair_lvl1_1",
 
@@ -231,6 +291,56 @@ function config.GetMinimumCondition(skillLevel)
         offsetPercent / 100,
         influencePercent / 100,
         shapedPercent / 100
+end
+
+function config.GetMaximumCondition(
+    skillLevel,
+    minimumCondition
+)
+    if type(skillLevel) ~= "number"
+        or skillLevel ~= skillLevel then
+
+        return nil
+    end
+
+    local evaluatedSkillLevel = clamp(
+        math.floor(skillLevel),
+        1,
+        30
+    )
+
+    local basePercent =
+        config.maximumConditionPercentBySkill[
+            evaluatedSkillLevel
+        ]
+
+    if type(basePercent) ~= "number" then
+        return nil
+    end
+
+    local maximumCondition =
+        clamp(basePercent / 100, 0, 1)
+
+    local adjustedForMinimum = false
+
+    if type(minimumCondition) == "number"
+        and minimumCondition == minimumCondition then
+
+        local requiredMaximum = math.min(
+            1,
+            minimumCondition + 0.01
+        )
+
+        if maximumCondition < requiredMaximum then
+            maximumCondition = requiredMaximum
+            adjustedForMinimum = true
+        end
+    end
+
+    return maximumCondition,
+        evaluatedSkillLevel,
+        basePercent / 100,
+        adjustedForMinimum
 end
 
 function config.GetRejectionMessageBand(

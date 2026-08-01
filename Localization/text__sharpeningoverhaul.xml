@@ -83,4 +83,45 @@
         <Cell>There is too little sound steel left to take an edge.</Cell>
         <Cell>There is too little sound steel left to take an edge.</Cell>
     </Row>
+
+    <!-- Selected weapon is already at Henry's current upper limit -->
+    <Row>
+        <Cell>ui_cannot_improve_1</Cell>
+        <Cell>I can't improve this blade any further until I get better.</Cell>
+        <Cell>I can't improve this blade any further until I get better.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_improve_2</Cell>
+        <Cell>This edge is already as fine as my hand can make it.</Cell>
+        <Cell>This edge is already as fine as my hand can make it.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_cannot_improve_3</Cell>
+        <Cell>I'd need greater skill to put a better edge on this.</Cell>
+        <Cell>I'd need greater skill to put a better edge on this.</Cell>
+    </Row>
+
+    <!-- Henry reaches his current upper limit while sharpening -->
+    <Row>
+        <Cell>ui_sharpening_limit_1</Cell>
+        <Cell>That's as sharp as I can make it for now.</Cell>
+        <Cell>That's as sharp as I can make it for now.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_sharpening_limit_2</Cell>
+        <Cell>Any further and I'd only spoil the edge.</Cell>
+        <Cell>Any further and I'd only spoil the edge.</Cell>
+    </Row>
+    <Row>
+        <Cell>ui_sharpening_limit_3</Cell>
+        <Cell>That's the best edge I can give it with my present skill.</Cell>
+        <Cell>That's the best edge I can give it with my present skill.</Cell>
+    </Row>
+
+    <!-- A genuinely perfect weapon is not a skill-limited failure -->
+    <Row>
+        <Cell>ui_blade_already_perfect</Cell>
+        <Cell>This blade is already as sharp as it can be.</Cell>
+        <Cell>This blade is already as sharp as it can be.</Cell>
+    </Row>
 </Table>

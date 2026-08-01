@@ -11,14 +11,17 @@ local selection = mod.Selection
 
 local lastMessageByBand = {}
 
-local function chooseMessage(band)
-    local messages = band
-        and band.messages
+local function chooseMessage(
+    group,
+    fallbackMessage
+)
+    local messages = group
+        and group.messages
 
     if type(messages) ~= "table"
         or #messages == 0 then
 
-        return mod.Config.rejectionMessage, 1
+        return fallbackMessage, 1
     end
 
     if not mod.Config.ShouldRandomizeMessages()
@@ -28,7 +31,7 @@ local function chooseMessage(band)
     end
 
     local previousMessage =
-        lastMessageByBand[band.name]
+        lastMessageByBand[group.name]
 
     local candidates = {}
 
@@ -62,7 +65,7 @@ local function chooseMessage(band)
         candidateIndex
     ]
 
-    lastMessageByBand[band.name] =
+    lastMessageByBand[group.name] =
         selected.message
 
     return selected.message, selected.index
@@ -105,7 +108,10 @@ function selection.ShowTooDamagedMessage(
         )
 
     local message, messageVariant =
-        chooseMessage(band)
+        chooseMessage(
+            band,
+            mod.Config.rejectionMessage
+        )
 
     mod.Log(
         "weapon rejected"
@@ -125,6 +131,128 @@ function selection.ShowTooDamagedMessage(
     mod.UI.ShowPlayerMessage(
         message
     )
+end
+
+
+function selection.ShowUpperLimitMessage(
+    skillLevel,
+    selectedCondition,
+    maximumAllowed
+)
+    local isPerfect =
+        type(selectedCondition) == "number"
+        and selectedCondition >= 0.9995
+
+    local message
+    local messageVariant = 1
+
+    if isPerfect then
+        message =
+            mod.Config.perfectConditionMessage
+    else
+        message, messageVariant =
+            chooseMessage(
+                mod.Config.upperAtLimitMessageGroup,
+                "@ui_cannot_improve_1"
+            )
+    end
+
+    mod.Log(
+        "weapon rejected"
+        .. " reason="
+        .. (
+            isPerfect
+            and "already_perfect"
+            or "upper_skill_limit"
+        )
+        .. " craftsmanship="
+        .. tostring(skillLevel)
+        .. " condition="
+        .. tostring(selectedCondition)
+        .. " maximum="
+        .. tostring(maximumAllowed)
+        .. " messageVariant="
+        .. tostring(messageVariant)
+        .. " message="
+        .. tostring(message)
+    )
+
+    mod.UI.ShowPlayerMessage(message)
+end
+
+
+function selection.RejectAtUpperLimit(
+    skillLevel,
+    selectedCondition,
+    maximumAllowed
+)
+    local closeRequested,
+        closeRoute,
+        closeError =
+        selection.CloseItemSelection()
+
+    mod.Log(
+        "pre-start selection rejected"
+        .. " reason=upper_limit"
+        .. " craftsmanship="
+        .. tostring(skillLevel)
+        .. " condition="
+        .. tostring(selectedCondition)
+        .. " maximum="
+        .. tostring(maximumAllowed)
+        .. " closeRequested="
+        .. tostring(closeRequested)
+        .. " closeRoute="
+        .. tostring(closeRoute)
+        .. (
+            closeError
+            and " closeError="
+                .. tostring(closeError)
+            or ""
+        )
+    )
+
+    if closeRequested then
+        selection.ShowUpperLimitMessage(
+            skillLevel,
+            selectedCondition,
+            maximumAllowed
+        )
+    end
+
+    return closeRequested, closeRoute, closeError
+end
+
+
+function selection.ShowUpperLimitReachedMessage(
+    skillLevel,
+    finalCondition,
+    maximumAllowed,
+    overshoot
+)
+    local message, messageVariant =
+        chooseMessage(
+            mod.Config.upperReachedMessageGroup,
+            "@ui_sharpening_limit_1"
+        )
+
+    mod.Log(
+        "upper sharpening limit message"
+        .. " craftsmanship="
+        .. tostring(skillLevel)
+        .. " finalCondition="
+        .. tostring(finalCondition)
+        .. " maximum="
+        .. tostring(maximumAllowed)
+        .. " overshoot="
+        .. tostring(overshoot)
+        .. " messageVariant="
+        .. tostring(messageVariant)
+        .. " message="
+        .. tostring(message)
+    )
+
+    mod.UI.ShowPlayerMessage(message)
 end
 
 function selection.RejectTooDamagedAtSelection(
