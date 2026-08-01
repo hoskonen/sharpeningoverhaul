@@ -167,8 +167,47 @@ function mod.OnGameplayStarted()
         return
     end
 
+    local luaUtils =
+        mod.Condition.GetLuaUtilsCapabilities()
+
+    local minigameCapabilities =
+        mod.Minigame.GetCapabilities()
+
+    if not luaUtils.available
+        or not minigameCapabilities.available then
+
+        mod.LogError(
+            "required LuaUtils APIs unavailable;"
+            .. " gameplay hooks not installed"
+            .. " ItemManager="
+            .. tostring(luaUtils.itemManager)
+            .. " GetItemCondition="
+            .. tostring(luaUtils.getItemCondition)
+            .. " Minigame="
+            .. tostring(minigameCapabilities.minigame)
+            .. " RequestExit="
+            .. tostring(
+                minigameCapabilities.requestExit
+            )
+        )
+
+        return
+    end
+
     mod.Settings.Initialize()
     mod.ModMenu.Register()
+
+    mod.Log(
+        "required LuaUtils APIs available"
+        .. " available="
+        .. tostring(luaUtils.available)
+        .. " ItemManager="
+        .. tostring(luaUtils.itemManager)
+        .. " GetItemCondition="
+        .. tostring(luaUtils.getItemCondition)
+        .. " RequestExit="
+        .. tostring(minigameCapabilities.requestExit)
+    )
 
     mod.LogAlways(
         "initialized on OnGameplayStarted"
@@ -177,46 +216,6 @@ function mod.OnGameplayStarted()
         .. tostring(mod.Config.IsEnabled())
         .. " settings="
         .. tostring(mod.Settings.GetSource())
-    )
-
-    local luaUtils =
-        mod.Condition.GetLuaUtilsCapabilities()
-
-    mod.LogAlways(
-        "LuaUtils API probe"
-        .. " available="
-        .. tostring(luaUtils.available)
-        .. " readAvailable="
-        .. tostring(luaUtils.readAvailable)
-        .. " writeAvailable="
-        .. tostring(luaUtils.writeAvailable)
-        .. " ItemManager="
-        .. tostring(luaUtils.itemManager)
-        .. " GetItemEx="
-        .. tostring(luaUtils.getItemEx)
-        .. " GetItemCondition="
-        .. tostring(luaUtils.getItemCondition)
-        .. " GetItemQuality="
-        .. tostring(luaUtils.getItemQuality)
-        .. " GetItemMaxQuality="
-        .. tostring(luaUtils.getItemMaxQuality)
-        .. " SetItemCondition="
-        .. tostring(luaUtils.setItemCondition)
-        .. " SetItemQuality="
-        .. tostring(luaUtils.setItemQuality)
-    )
-
-    local minigameCapabilities =
-        mod.Minigame.GetCapabilities()
-
-    mod.LogAlways(
-        "LuaUtils minigame probe"
-        .. " available="
-        .. tostring(minigameCapabilities.available)
-        .. " Minigame="
-        .. tostring(minigameCapabilities.minigame)
-        .. " RequestExit="
-        .. tostring(minigameCapabilities.requestExit)
     )
 
     local sharpeningInstalled =

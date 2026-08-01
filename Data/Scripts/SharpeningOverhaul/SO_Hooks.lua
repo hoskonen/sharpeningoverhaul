@@ -49,7 +49,7 @@ local function probeLuaUtilsItem(
         condition.ReadLuaUtilsSnapshot(itemId)
 
     if not snapshot then
-        mod.LogAlways(
+        mod.Log(
             "LuaUtils item probe failed"
             .. " phase=" .. tostring(phase)
             .. " itemId=" .. tostring(itemId)
@@ -61,7 +61,7 @@ local function probeLuaUtilsItem(
 
     local item = snapshot.item
 
-    mod.LogAlways(
+    mod.Log(
         "LuaUtils item snapshot"
         .. " phase=" .. tostring(phase)
         .. " itemId=" .. tostring(itemId)
@@ -247,123 +247,18 @@ function hooks.InstallSharpening()
         -- Sharpening.Start may be called outside the player weapon-selection
         -- route. Those calls remain entirely vanilla.
         if not context
-            or context.minimumAllowed == nil then
+            or context.selectedCondition == nil then
 
             return result
         end
 
-        if context.gateMode
-            == "luautils_prevalidated" then
-
-            log(
-                "after-start condition fallback skipped"
-                .. " gateMode=luautils_prevalidated"
-            )
-
-            startUpperLimitSession(
-                context,
-                userId,
-                grindstoneId,
-                itemId,
-                context.selectedCondition
-            )
-
-            return result
-        end
-
-        local liveCondition, conditionError =
-            condition.ReadTotalQuality(userId)
-
-        probeLuaUtilsItem(
-            "after_start",
+        startUpperLimitSession(
+            context,
+            userId,
+            grindstoneId,
             itemId,
-            liveCondition
+            context.selectedCondition
         )
-
-        if liveCondition == nil then
-            log(
-                "condition unavailable after Sharpening.Start;"
-                .. " allowing vanilla sharpening"
-                .. " error="
-                .. tostring(conditionError)
-            )
-
-            return result
-        end
-
-        if liveCondition >= context.minimumAllowed then
-            log(
-                "weapon accepted"
-                .. " condition="
-                .. string.format("%.6f", liveCondition)
-                .. " minimum="
-                .. string.format(
-                    "%.6f",
-                    context.minimumAllowed
-                )
-                .. " craftsmanship="
-                .. tostring(context.skillLevel)
-            )
-
-            startUpperLimitSession(
-                context,
-                userId,
-                grindstoneId,
-                itemId,
-                liveCondition
-            )
-
-            return result
-        end
-
-        log(
-            "lower condition rejection requested"
-            .. " condition="
-            .. string.format("%.6f", liveCondition)
-            .. " minimum="
-            .. string.format(
-                "%.6f",
-                context.minimumAllowed
-            )
-            .. " craftsmanship="
-            .. tostring(context.skillLevel)
-            .. " itemId=" .. tostring(itemId)
-        )
-
-        -- Call the captured native binding directly. Calling Sharpening.Stop
-        -- through the global table could enter another wrapper.
-        local stopOk, stopResult = pcall(
-            originalStop,
-            userId
-        )
-
-        probeLuaUtilsItem(
-            "after_stop",
-            itemId,
-            nil
-        )
-
-        log(
-            "lower condition native stop"
-            .. " success=" .. tostring(stopOk)
-            .. " result=" .. tostring(stopResult)
-            .. " grindstoneUser="
-            .. tostring(
-                context.grindstone
-                and context.grindstone.nUserId
-            )
-        )
-
-        if stopOk then
-            selection.ShowTooDamagedMessage(
-                context.skillLevel
-            )
-        else
-            errorLog(
-                "rejected sharpening session"
-                .. " could not be stopped"
-            )
-        end
 
         return result
     end
@@ -578,21 +473,9 @@ function hooks.InstallGrindstone()
                 nil
             )
 
-        local gateMode =
-            "total_quality_fallback"
-
-        local selectedCondition
-        local upperLimitCapabilities =
-            mod.Minigame
-            and type(
-                mod.Minigame.GetCapabilities
-            ) == "function"
-            and mod.Minigame.GetCapabilities()
-
-        local upperLimitAvailable =
-            upperLimitCapabilities
-            and upperLimitCapabilities.available
-                == true
+        local selectedCondition =
+            luaUtilsSnapshot
+            and luaUtilsSnapshot.condition
 
         local upperComparisonEpsilon =
             tonumber(
@@ -602,12 +485,6 @@ function hooks.InstallGrindstone()
 
         if luaUtilsSnapshot
             and minimumAllowed ~= nil then
-
-            gateMode =
-                "luautils_prevalidated"
-
-            selectedCondition =
-                luaUtilsSnapshot.condition
 
             if selectedCondition
                 < minimumAllowed then
@@ -637,19 +514,20 @@ function hooks.InstallGrindstone()
                         skillLevel
                     )
 
-                if closeRequested then
-                    return nil
+                if not closeRequested then
+                    errorLog(
+                        "could not close rejected"
+                        .. " weapon selection;"
+                        .. " sharpening start blocked"
+                    )
+
+                    selection.ShowTooDamagedMessage(
+                        skillLevel
+                    )
                 end
 
-                gateMode =
-                    "total_quality_fallback"
-
-                log(
-                    "pre-start close failed;"
-                    .. " using total-quality fallback"
-                )
+                return nil
             elseif maximumAllowed ~= nil
-                and upperLimitAvailable
                 and selectedCondition
                     >= maximumAllowed
                         - upperComparisonEpsilon then
@@ -687,7 +565,7 @@ function hooks.InstallGrindstone()
 
                 log(
                     "upper pre-start close failed;"
-                    .. " allowing native start/exit fallback"
+                    .. " using native start/exit recovery"
                 )
             else
                 log(
@@ -706,44 +584,44 @@ function hooks.InstallGrindstone()
                     .. tostring(maximumAllowed)
                 )
             end
-        elseif luaUtilsError
-            and luaUtilsError
-                ~= "LuaUtils read API unavailable" then
-
-            log(
-                "LuaUtils pre-start read failed;"
-                .. " using total-quality fallback"
+        elseif not luaUtilsSnapshot then
+            errorLog(
+                "LuaUtils selected-item read failed;"
+                .. " allowing vanilla sharpening"
                 .. " error="
                 .. tostring(luaUtilsError)
             )
         end
 
-        mod._pendingSelection = {
-            itemId = itemId,
-            rawUserId = rawUserId,
-            selectedCondition = selectedCondition,
-            gateMode = gateMode,
-            grindstone = self,
-            skillLevel = skillLevel,
-            evaluatedSkillLevel =
-                evaluatedSkillLevel,
-            maximumEvaluatedSkill =
-                maximumEvaluatedSkill,
-            baseMinimum = baseMinimum,
-            minimumOffset = minimumOffset,
-            craftsmanshipInfluence =
-                craftsmanshipInfluence,
-            shapedMinimum = shapedMinimum,
-            minimumAllowed = minimumAllowed,
-            baseMaximum = baseMaximum,
-            maximumOffset = maximumOffset,
-            maximumCraftsmanshipInfluence =
-                maximumCraftsmanshipInfluence,
-            shapedMaximum = shapedMaximum,
-            maximumAdjustedForMinimum =
-                maximumAdjustedForMinimum,
-            maximumAllowed = maximumAllowed,
-        }
+        if luaUtilsSnapshot then
+            mod._pendingSelection = {
+                itemId = itemId,
+                rawUserId = rawUserId,
+                selectedCondition = selectedCondition,
+                grindstone = self,
+                skillLevel = skillLevel,
+                evaluatedSkillLevel =
+                    evaluatedSkillLevel,
+                maximumEvaluatedSkill =
+                    maximumEvaluatedSkill,
+                baseMinimum = baseMinimum,
+                minimumOffset = minimumOffset,
+                craftsmanshipInfluence =
+                    craftsmanshipInfluence,
+                shapedMinimum = shapedMinimum,
+                minimumAllowed = minimumAllowed,
+                baseMaximum = baseMaximum,
+                maximumOffset = maximumOffset,
+                maximumCraftsmanshipInfluence =
+                    maximumCraftsmanshipInfluence,
+                shapedMaximum = shapedMaximum,
+                maximumAdjustedForMinimum =
+                    maximumAdjustedForMinimum,
+                maximumAllowed = maximumAllowed,
+            }
+        else
+            mod._pendingSelection = nil
+        end
 
         local ok, result = pcall(
             originalOnInventoryItemUsed,

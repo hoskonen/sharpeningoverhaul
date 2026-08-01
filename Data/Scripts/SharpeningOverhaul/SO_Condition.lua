@@ -49,8 +49,6 @@ function condition.GetLuaUtilsCapabilities()
         getItemCondition = "nil",
         getItemQuality = "nil",
         getItemMaxQuality = "nil",
-        setItemCondition = "nil",
-        setItemQuality = "nil",
     }
 
     if type(itemManager) == "table" then
@@ -62,30 +60,14 @@ function condition.GetLuaUtilsCapabilities()
             type(itemManager.GetItemQuality)
         capabilities.getItemMaxQuality =
             type(itemManager.GetItemMaxQuality)
-        capabilities.setItemCondition =
-            type(itemManager.SetItemCondition)
-        capabilities.setItemQuality =
-            type(itemManager.SetItemQuality)
     end
 
     capabilities.readAvailable =
-        capabilities.getItemEx == "function"
-        and capabilities.getItemCondition
-            == "function"
-        and capabilities.getItemQuality
-            == "function"
-        and capabilities.getItemMaxQuality
-            == "function"
-
-    capabilities.writeAvailable =
-        capabilities.setItemCondition
-            == "function"
-        and capabilities.setItemQuality
+        capabilities.getItemCondition
             == "function"
 
     capabilities.available =
         capabilities.readAvailable
-        and capabilities.writeAvailable
 
     return capabilities
 end
@@ -99,24 +81,9 @@ function condition.ReadLuaUtilsSnapshot(itemId)
             "LuaUtils read API unavailable"
     end
 
-    local itemManager = rawget(_G, "ItemManager")
-    local ok, item = pcall(
-        itemManager.GetItemEx,
-        itemId
-    )
-
-    if not ok then
-        return nil, tostring(item)
-    end
-
-    if type(item) ~= "table" then
-        return nil,
-            "GetItemEx returned " .. type(item)
-    end
-
     local directCondition, readError =
         readLuaUtilsNumber(
-            itemManager,
+            rawget(_G, "ItemManager"),
             "GetItemCondition",
             itemId
         )
@@ -125,29 +92,37 @@ function condition.ReadLuaUtilsSnapshot(itemId)
         return nil, readError
     end
 
-    local directQuality
-    directQuality, readError =
+    local itemManager = rawget(_G, "ItemManager")
+    local item = {}
+
+    if type(itemManager.GetItemEx) == "function" then
+        local ok, value = pcall(
+            itemManager.GetItemEx,
+            itemId
+        )
+
+        if ok and type(value) == "table" then
+            item = value
+        end
+    end
+
+    local directQuality = select(
+        1,
         readLuaUtilsNumber(
             itemManager,
             "GetItemQuality",
             itemId
         )
+    )
 
-    if directQuality == nil then
-        return nil, readError
-    end
-
-    local directMaxQuality
-    directMaxQuality, readError =
+    local directMaxQuality = select(
+        1,
         readLuaUtilsNumber(
             itemManager,
             "GetItemMaxQuality",
             itemId
         )
-
-    if directMaxQuality == nil then
-        return nil, readError
-    end
+    )
 
     return {
         item = item,

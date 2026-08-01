@@ -2,7 +2,7 @@
   <info>
     <name>Sharpening Overhaul</name>
     <modid>sharpeningoverhaul</modid>
-    <description>Research and overhaul of the sharpening minigame.</description>
+    <description>Craftsmanship-based lower and upper limits for the sharpening minigame.</description>
     <author>hoskope</author>
     <version>1.0.0</version>
     <created_on>2026-07-24</created_on>

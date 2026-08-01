@@ -34,7 +34,7 @@ local function logCommittedCondition(state, phase)
         )
 
     if snapshot then
-        mod.LogAlways(
+        mod.Log(
             "native exit item snapshot"
             .. " phase=" .. tostring(phase)
             .. " itemId=" .. tostring(state.itemId)
@@ -48,7 +48,7 @@ local function logCommittedCondition(state, phase)
 
         return snapshot.condition
     else
-        mod.LogAlways(
+        mod.Log(
             "native exit item snapshot unavailable"
             .. " phase=" .. tostring(phase)
             .. " itemId=" .. tostring(state.itemId)
@@ -97,7 +97,7 @@ function sessionApi.Stop(reason, sampleCommitted)
         end
     end
 
-    mod.LogAlways(
+    mod.Log(
         "upper limit poller stopped"
         .. " reason=" .. tostring(reason)
         .. " ticks=" .. tostring(state.ticks)
@@ -183,7 +183,7 @@ function sessionApi.Start(context)
 
     mod._upperLimitSession = state
 
-    mod.LogAlways(
+    mod.Log(
         "upper limit poller started"
         .. " rawUserId="
         .. tostring(state.rawUserId)
@@ -247,7 +247,7 @@ function sessionApi.Start(context)
                         state.rawUserId
                     )
 
-                mod.LogAlways(
+                mod.Log(
                     "native minigame exit requested"
                     .. " success="
                     .. tostring(requested)

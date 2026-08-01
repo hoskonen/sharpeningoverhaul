@@ -149,24 +149,37 @@ by default. Initialization and critical errors are always logged.
 
 ## Dependencies and optional integrations
 
-- KCSE and LuaUtils provide the intended pre-start condition checks and native
-  upper-limit exit.
+### Required gameplay stack
 
-- KCDUtils with LuaDB provides persistent global settings.
-- Mod Configuration Menu provides the in-game controls.
+- A KCD2 Address Library matching the installed game version.
+- Kingdom Come Script Extender (KCSE).
+- LuaUtils by JerryYOJ.
 
-Capability detection produces the following behavior:
+LuaUtils provides both the selected-item condition read and native minigame
+exit required by Sharpening Overhaul. Startup validates these APIs before
+installing gameplay hooks. If the required stack is unavailable, one critical
+error is logged and grindstones remain vanilla.
 
-| Available integration | Behavior |
+KCSE distributions may include the matching Address Library. Follow the KCSE
+release instructions for the installed game version.
+
+### Optional configuration
+
+- Mod Configuration Menu provides in-game controls. Without it, the mod is
+  fully functional with the authored Lua defaults.
+- KCDUtils together with LuaDB persists settings across game restarts. Without
+  both, Mod Configuration Menu changes remain active only for the current
+  game session.
+
+| Installed optional components | Behavior |
 |---|---|
-| KCSE + LuaUtils | Full gameplay using Lua defaults |
-| KCSE + LuaUtils + ModMenu | Full gameplay with session controls |
-| KCSE + LuaUtils + KCDUtils/LuaDB | Full gameplay with persisted settings |
-| Full stack | Full gameplay, in-game controls, and persistence |
-| No native dependencies | Lower-limit fallback after native start; upper limit unavailable |
+| None | Full gameplay using Lua defaults |
+| Mod Configuration Menu | In-game controls with session-only settings |
+| Mod Configuration Menu + KCDUtils + LuaDB | In-game controls with persistent settings |
 
-The dependency-free fallback is retained deliberately: it fails open instead
-of breaking grindstones. It is not the intended full experience.
+KCDUtils or LuaDB alone should not be installed specifically for Sharpening
+Overhaul: persistence requires both. LuaDB's own ASI-loader requirement only
+applies when persistent settings are desired.
 
 Settings use the KCDUtils LuaDB namespace `sharpeningoverhaul` and global key
 `settings:v1`. Writes are read back and verified. Invalid or missing fields
